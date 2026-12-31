@@ -23,9 +23,10 @@ public final class Themes {
     private Themes() {}
 
     public static final String CLASSIC = "classic", BLACK = "black", AURORA = "aurora", CONTOURS = "contours", HORIZON = "horizon", PAPER = "paper",
-            MONO = "mono", FROST = "frost", IRIDESCENT = "iridescent", GLASS = "glass", GAMEART = "gameart", CUSTOM = "custom", WINTER = "winter";
+            MONO = "mono", FROST = "frost", IRIDESCENT = "iridescent", GLASS = "glass", GAMEART = "gameart", CUSTOM = "custom", WINTER = "winter",
+            LUMIOSE = "lumiose";
     /** In the order the Theme page shows them */
-    public static final String[] ALL = {CLASSIC, BLACK, AURORA, CONTOURS, HORIZON, PAPER, MONO, FROST, IRIDESCENT, GLASS, GAMEART, CUSTOM};
+    public static final String[] ALL = {CLASSIC, LUMIOSE, BLACK, AURORA, CONTOURS, HORIZON, PAPER, MONO, FROST, IRIDESCENT, GLASS, GAMEART, CUSTOM};
     /** Limited themes: on the Theme page (first) only once a file unlocked them (ThemeUnlock, Winter) */
     static final String[] LIMITED = {WINTER};
 
@@ -90,6 +91,7 @@ public final class Themes {
             case GAMEART: return "Game art";
             case CUSTOM: return "Custom";
             case WINTER: return "Winter";
+            case LUMIOSE: return "Lumiose Z-A";
             default: return "Classic";
         }
     }
@@ -109,6 +111,7 @@ public final class Themes {
             case GAMEART: return "The game you are on fills both screens, softly blurred.";
             case CUSTOM: return "Your own picture or colour, with your accent.";
             case WINTER: return "Limited edition, winter 2026. Snow falls softly over both screens.";
+            case LUMIOSE: return "Lumiose City holographic blueprint with Zygarde emerald and Prism gold.";
             default: return "Peanuts drifting across both screens. Follows Android’s dark mode.";
         }
     }
@@ -133,6 +136,7 @@ public final class Themes {
             case GAMEART: return "GameArt";
             case FROST: return "Frost";
             case GLASS: return "Glass";
+            case LUMIOSE: return "Lumiose";
             default: return name(k);
         }
     }

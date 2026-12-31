@@ -42,3 +42,16 @@ HANDOFF*.md
 ONDEVICE*.md
 STUTTER-TEST*.md
 *.internal.md
+
+# Local standalone builder outputs and user-supplied game files (never commit)
+/artifacts/
+/work/
+/app/local.properties
+*.obb
+*.apk
+*.nup
+*.nsp
+*.xci
+*.nsz
+*.xcz
+prod.keys

@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Lumiose Z-A app crest (Themes.badge): dark slate disc, emerald hexagonal ring, geometric Prism spire and golden diamond core -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" xmlns:aapt="http://schemas.android.com/aapt" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+    <path android:pathData="M2,54 a52,52 0 1,0 104,0 a52,52 0 1,0 -104,0 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient android:type="radial" android:centerX="54" android:centerY="36" android:gradientRadius="72">
+                <item android:offset="0" android:color="#FF123244" />
+                <item android:offset="0.65" android:color="#FF091722" />
+                <item android:offset="1" android:color="#FF050C13" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <path android:pathData="M2,54 a52,52 0 1,0 104,0 a52,52 0 1,0 -104,0 Z" android:fillColor="#00000000" android:strokeWidth="2">
+        <aapt:attr name="android:strokeColor">
+            <gradient android:type="linear" android:startX="12" android:startY="12" android:endX="96" android:endY="96">
+                <item android:offset="0" android:color="#FF2EE6A6" />
+                <item android:offset="0.55" android:color="#FF15C489" />
+                <item android:offset="1" android:color="#FFF4C64E" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <!-- Concentric blueprint arc -->
+    <path android:pathData="M18,54 a36,36 0 1,1 72,0" android:fillColor="#00000000" android:strokeColor="#332EE6A6" android:strokeWidth="1.2" android:strokeLineCap="round" />
+    <path android:pathData="M24,62 a31,31 0 0,0 60,0" android:fillColor="#00000000" android:strokeColor="#33F4C64E" android:strokeWidth="1.1" android:strokeLineCap="round" />
+    <!-- Outer hexagonal Zygarde frame -->
+    <path android:pathData="M54,15 L86,33.5 L86,74.5 L54,93 L22,74.5 L22,33.5 Z" android:fillColor="#162EE6A6" android:strokeWidth="2.6" android:strokeLineJoin="round">
+        <aapt:attr name="android:strokeColor">
+            <gradient android:type="linear" android:startX="22" android:startY="15" android:endX="86" android:endY="93">
+                <item android:offset="0" android:color="#FF4CE6A0" />
+                <item android:offset="1" android:color="#FF2EE6A6" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <!-- Inner hex lattice echo -->
+    <path android:pathData="M54,23 L79,37.5 L79,70.5 L54,85 L29,70.5 L29,37.5 Z" android:fillColor="#00000000" android:strokeColor="#44F4C64E" android:strokeWidth="1" android:strokeLineJoin="round" />
+    <!-- Geometric Z / Prism chevron -->
+    <path android:pathData="M36,35 L72,35 L43,72 L72,72" android:fillColor="#00000000" android:strokeWidth="6.5" android:strokeLineCap="round" android:strokeLineJoin="round">
+        <aapt:attr name="android:strokeColor">
+            <gradient android:type="linear" android:startX="36" android:startY="35" android:endX="72" android:endY="72">
+                <item android:offset="0" android:color="#FF4CE6A0" />
+                <item android:offset="0.5" android:color="#FFEEF7FA" />
+                <item android:offset="1" android:color="#FFF4C64E" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <!-- Golden diamond core -->
+    <path android:pathData="M54,44 L61,54 L54,64 L47,54 Z" android:fillColor="#FFF4C64E" android:strokeColor="#FF071018" android:strokeWidth="1.5" android:strokeLineJoin="round" />
+    <!-- Emerald satellite nodes -->
+    <path android:pathData="M54,15 m-2.6,0 a2.6,2.6 0 1,0 5.2,0 a2.6,2.6 0 1,0 -5.2,0" android:fillColor="#FFF4C64E" />
+    <path android:pathData="M54,93 m-2.6,0 a2.6,2.6 0 1,0 5.2,0 a2.6,2.6 0 1,0 -5.2,0" android:fillColor="#FF4CE6A0" />
+</vector>

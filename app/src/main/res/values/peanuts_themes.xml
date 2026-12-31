@@ -77,6 +77,25 @@
         <item name="pnWarnTint">#FF2E2A14</item>
     </style>
 
+    <!-- Lumiose Z-A: midnight blueprint slate, Zygarde emerald-cyan and Prism gold -->
+    <style name="PeanutsColors.Lumiose" parent="">
+        <item name="pnBg">#FF071018</item>
+        <item name="pnCard">#FF0E1C2A</item>
+        <item name="pnCardStroke">#FF1F4258</item>
+        <item name="pnTint">#FF13293A</item>
+        <item name="pnPrimary">#FF2EE6A6</item>
+        <item name="pnPrimaryDeep">#FF15C489</item>
+        <item name="pnOnPrimary">#FF04241A</item>
+        <item name="pnText">#FFEEF7FA</item>
+        <item name="pnText2">#FF90B4C7</item>
+        <item name="pnAccent">#FFF4C64E</item>
+        <item name="pnLeaf">#FF4CE6A0</item>
+        <item name="pnOnLeaf">#FF04241A</item>
+        <item name="pnDanger">#FFFF7070</item>
+        <item name="pnDangerTint">#FF34181E</item>
+        <item name="pnWarnTint">#FF302612</item>
+    </style>
+
     <!-- Slate and a trail orange -->
     <style name="PeanutsColors.Contours" parent="">
         <item name="pnBg">#FF12171A</item>

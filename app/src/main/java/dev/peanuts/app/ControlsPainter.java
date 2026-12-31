@@ -33,6 +33,7 @@ final class ControlsPainter {
     private final Path path = new Path();
     private final float dp;
     float opacity = dev.peanuts.touch.ControllerSettings.OPACITY;
+    boolean lumiose;
     /** The skin in use: its pictures by slot (SkinZip.SLOTS), or null for none */
     Map<String, Bitmap> skin;
     private final Paint pic = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
@@ -57,6 +58,12 @@ final class ControlsPainter {
     /** A fill with its shadow and the faint edge */
     private void base(int rgb, boolean held) {
         fill.setShader(null);
+        if (lumiose && rgb == Colors.NONE) {
+            fill.setColor(held ? argb(0.92f * clear(), 0x2EE6A6) : argb(fillA(rgb), 0x0E1C2A));
+            fill.setShadowLayer(2.5f * dp, 0, 1.5f * dp, argb(0.45f * Math.min(1, opacity / 0.7f), 0));
+            edge.setColor(held ? argb(0.95f * clear(), 0xF4C64E) : argb(0.55f * clear(), 0x2EE6A6));
+            return;
+        }
         fill.setColor(held ? argb(0.93f * clear(), 0xFFFFFF) : argb(fillA(rgb), rgb == Colors.NONE ? Colors.DARK : rgb));
         fill.setShadowLayer(2.5f * dp, 0, 1.5f * dp, argb(0.42f * Math.min(1, opacity / 0.7f), 0));
         edge.setColor(argb(0.22f * clear(), 0xFFFFFF));
@@ -168,9 +175,9 @@ final class ControlsPainter {
         bar.setStrokeWidth(Math.max(2.6f, r * 0.1f));
         fill.setShadowLayer(0, 0, 0, 0);
         for (int k = 0; k < 4; k++) {
-            if (held[k]) {   // a white dot under the pressed direction's arrow
+            if (held[k]) {   // a white dot (emerald in Lumiose Z-A) under the pressed direction's arrow
                 float[] o = rot(0, -m, k);
-                fill.setColor(argb(0.93f * clear(), 0xFFFFFF));
+                fill.setColor(lumiose && rgb == Colors.NONE ? argb(0.92f * clear(), 0x2EE6A6) : argb(0.93f * clear(), 0xFFFFFF));
                 c.drawCircle(x + o[0], y + o[1], r * 0.24f, fill);
             }
             float[] a = rot(-s, -m + s * 0.5f, k), b = rot(0, -m - s * 0.5f, k), d = rot(s, -m + s * 0.5f, k);
@@ -202,7 +209,7 @@ final class ControlsPainter {
             if (held[d]) {   // the arm from past the middle to its end, white
                 float[] p = rot(-a, -reach, d), q = rot(a, -a * 0.9f, d);
                 rect.set(x + Math.min(p[0], q[0]), y + Math.min(p[1], q[1]), x + Math.max(p[0], q[0]), y + Math.max(p[1], q[1]));
-                fill.setColor(argb(0.93f * clear(), 0xFFFFFF));
+                fill.setColor(lumiose && rgb == Colors.NONE ? argb(0.92f * clear(), 0x2EE6A6) : argb(0.93f * clear(), 0xFFFFFF));
                 c.drawRoundRect(rect, k, k, fill);
             }
             float[] p = rot(-s, -m + s * 0.5f, d), b = rot(0, -m - s * 0.5f, d), q = rot(s, -m + s * 0.5f, d);
@@ -227,7 +234,7 @@ final class ControlsPainter {
         if (ring != null) picture(c, ring, x, y, 2 * r, 2 * r, false);
         else {
             base(rgb, false);
-            fill.setColor(argb(fillA(rgb) * 0.7f, rgb == Colors.NONE ? Colors.DARK : rgb));
+            fill.setColor(lumiose && rgb == Colors.NONE ? argb(fillA(rgb) * 0.72f, 0x0E1C2A) : argb(fillA(rgb) * 0.7f, rgb == Colors.NONE ? Colors.DARK : rgb));
             c.drawCircle(x, y, r, fill);
             c.drawCircle(x, y, r, edge);
         }
@@ -238,9 +245,13 @@ final class ControlsPainter {
         }
         if (ring != null) base(rgb, false);   // the knob drawn as without a skin
         int top, bottom;
-        if (held) { top = 0xFFFFFF; bottom = 0xCFCFD6; }
-        else if (rgb == Colors.NONE) { top = 0x55555E; bottom = 0x232329; }
-        else { top = mix(rgb, 0xFFFFFF, 0.25f); bottom = mix(rgb, 0, 0.15f); }
+        if (held) {
+            if (lumiose && rgb == Colors.NONE) { top = 0x4CE6A0; bottom = 0x15C489; }
+            else { top = 0xFFFFFF; bottom = 0xCFCFD6; }
+        } else if (rgb == Colors.NONE) {
+            if (lumiose) { top = 0x1C3F54; bottom = 0x0B1A26; }
+            else { top = 0x55555E; bottom = 0x232329; }
+        } else { top = mix(rgb, 0xFFFFFF, 0.25f); bottom = mix(rgb, 0, 0.15f); }
         fill.setShader(new RadialGradient(kx, ky - kr * 0.36f, kr * 1.4f, argb(a, top), argb(a, bottom), Shader.TileMode.CLAMP));
         c.drawCircle(kx, ky, kr, fill);
         fill.setShader(null);
@@ -290,11 +301,11 @@ final class ControlsPainter {
         float t = on ? 1f : 0.7f;
         fill.setShader(null);
         fill.setShadowLayer(0, 0, 0, 0);
-        fill.setColor(argb(0.38f * t, Colors.DARK));
+        fill.setColor(argb((lumiose ? 0.45f : 0.38f) * t, lumiose ? 0x0E1C2A : Colors.DARK));
         c.drawCircle(x, y, r, fill);
-        edge.setColor(argb(0.22f * t, 0xFFFFFF));
+        edge.setColor(argb((lumiose ? 0.55f : 0.22f) * t, lumiose ? 0x2EE6A6 : 0xFFFFFF));
         c.drawCircle(x, y, r, edge);
-        bar.setColor(argb(0.75f * t, 0xFFFFFF));
+        bar.setColor(argb((lumiose ? 0.85f : 0.75f) * t, lumiose ? 0x2EE6A6 : 0xFFFFFF));
         bar.setStrokeWidth(Math.max(1.5f, 1.4f * dp));
         rect.set(x - r * 0.55f, y - r * 0.28f, x + r * 0.55f, y + r * 0.32f);
         c.drawRoundRect(rect, r * 0.28f, r * 0.28f, bar);

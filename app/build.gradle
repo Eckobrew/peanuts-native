@@ -21,6 +21,11 @@ def nxModLibs = (file('../engine/mods').listFiles() ?: []).findAll { it.isDirect
 // without replacing the test app other agents run. It is a test app (saves-test/), with its own files folder (Android/data/dev.nxnative.android.<suffix>/files: env.txt, logs)
 def nxApp = providers.gradleProperty('nxApp').getOrElse('')
 if (nxApp && !(nxApp ==~ /[a-z][a-z0-9]*/)) throw new GradleException("nxApp must be lower-case letters and digits, not $nxApp")
+// -PnxStandaloneGame=<title ID> builds a dedicated single-game host APK with custom hub and OBB installer (e.g. 0100F43008C44000 for Pokémon Legends: Z-A)
+def nxStandaloneGame = providers.gradleProperty('nxStandaloneGame').getOrElse('').trim().toUpperCase(java.util.Locale.ROOT)
+if (nxStandaloneGame && !(nxStandaloneGame ==~ /[0-9A-F]{16}/)) throw new GradleException("nxStandaloneGame must be a 16-hex title ID, not $nxStandaloneGame")
+def plzaSignStore = System.getenv('PLZA_SIGN_STORE'), plzaSignAlias = System.getenv('PLZA_SIGN_ALIAS'), plzaSignPass = System.getenv('PLZA_SIGN_PASS')
+def hasPlzaSign = nxStandaloneGame && plzaSignStore && plzaSignAlias && plzaSignPass && new File(plzaSignStore).isFile()
 // -PnxRelease=true (with -PnxApp=peanuts) builds the Peanuts Native release: not debuggable, signed with the release key named by the environment
 // (NX_SIGN_STORE, NX_SIGN_ALIAS, NX_SIGN_PASS; the key never lives in this repository), so an update installs over it and adb cannot run-as into the user's keys; give -PnxVersion=X.Y.Z for the update check
 def nxRelease = providers.gradleProperty('nxRelease').getOrElse('false') == 'true'
@@ -523,6 +528,7 @@ android {
         buildConfigField 'String', 'NX_KITS', "\"$nxKits\""   // bundled or remote (dev.peanuts.build.Kits)
         buildConfigField 'String', 'NX_KITS_KEY', "\"$nxKitsKey\""   // the releases' public key (Kits.signed); empty: a bundled APK that fetches no kits
         buildConfigField 'boolean', 'NX_MOD_KITS', "$nxModKits"   // whether a newer mod kit may come from the releases (dev.peanuts.build.ModKits)
+        buildConfigField 'String', 'NX_STANDALONE_GAME', "\"$nxStandaloneGame\""   // non-empty: dedicated single-game APK + OBB hub
         externalNativeBuild {
             cmake {
                 // -PnxGenericHost=true builds one libnxhost.so/libnxlaunch.so that loads any of nxGames' profiles at
@@ -547,20 +553,22 @@ android {
             java.srcDirs += 'src/ondevice/java'
             java.srcDirs += '../third_party/mistel/java'   // Mistel's MIT library for .mncf cheat files, shipped unchanged (third_party/mistel/README.md)
         }
-        if (nxApp == 'peanuts') { release { res.srcDirs += 'src/peanuts/res' }; debug { res.srcDirs += 'src/peanuts/res' } }   // the Peanuts app's clean launcher badge over variant-test's "T" (a build type's res overrides main's by name)
+        if (nxStandaloneGame == '0100F43008C44000') { release { res.srcDirs += 'src/plza/res' }; debug { res.srcDirs += 'src/plza/res' } }   // standalone Pokémon Legends: Z-A icon overlay (includes empty badge over variant-test's "T")
+        else if (nxApp == 'peanuts') { release { res.srcDirs += 'src/peanuts/res' }; debug { res.srcDirs += 'src/peanuts/res' } }   // the Peanuts app's clean launcher badge over variant-test's "T" (a build type's res overrides main's by name)
         // The service and its permissions, merged over the main manifest (a build type's manifest is an overlay)
         release { manifest.srcFile 'src/ondevice/AndroidManifest.xml' }
         debug { manifest.srcFile 'src/ondevice/AndroidManifest.xml' }
     }
     signingConfigs {
         if (nxRelease) live { storeFile file(signStore); storePassword signPass; keyAlias signAlias; keyPassword signPass }
+        if (hasPlzaSign) plza { storeFile file(plzaSignStore); storePassword plzaSignPass; keyAlias plzaSignAlias; keyPassword plzaSignPass }
     }
     buildTypes {
         debug { jniDebuggable true }
         release {
             minifyEnabled false
             debuggable !nxRelease       // bring-up builds: run-as and the app's files stay reachable over adb; the release is not debuggable
-            signingConfig nxRelease ? signingConfigs.live : signingConfigs.debug
+            signingConfig nxRelease ? signingConfigs.live : (hasPlzaSign ? signingConfigs.plza : signingConfigs.debug)
         }
     }
     externalNativeBuild {
@@ -684,7 +692,7 @@ tasks.register('apk', Copy) {
     dependsOn 'assembleRelease'
     from(layout.buildDirectory.dir('outputs/apk/release')) { include '*.apk' }
     into layout.projectDirectory.dir('out')
-    rename { nxRelease ? "peanuts-native-${nxVersion}.apk" :   /* nxRelease */ nxApp ? "nxnative-android-${nxApp}.apk" : 'nxnative-android.apk' }
+    rename { nxRelease ? "peanuts-native-${nxVersion}.apk" :   /* nxRelease */ nxAppId ? "nxnative-android-${nxAppId}.apk" : (nxApp ? "nxnative-android-${nxApp}.apk" : 'nxnative-android.apk') }
 }
 
 // The on-device packer's native side (app/README.md, "Build the APK"; not with -PnxPackEngine=fake). packer/android/build.sh makes its stage on the Mac;
@@ -880,6 +888,12 @@ if (nxGenericHost) {
         inputs.property('seeds', seeds.collect { it.parentFile.name }.join(','))
         inputs.files(nxGames.collect { new File(repo, "games/$it/vk_programs.bin") }.findAll { it.isFile() })   // the .programs assets' inputs
         inputs.files(seeds)
+        // Standalone APKs omit tools.zip (-PnxPackEngine=fake), so bundle compiled .pairs / .manifest directly for skippable, resumable first-run shader prep.
+        def bundlePairAssets = (nxPackEngine == 'fake') || !nxStandaloneGame.isEmpty()
+        inputs.property('bundlePairAssets', bundlePairAssets)
+        if (bundlePairAssets) {
+            inputs.files(nxGames.collectMany { g -> ['shader_pairs.tsv', 'pso_pairs.tsv', 'pso_manifest.tsv'].collect { tableOf(g, it) } }.findAll { it.isFile() })
+        }
         // release seeds captured on the device are private build inputs.
         def manifest = new File(repo, 'release/prewarm-sha256.tsv')
         def seedDir = providers.environmentVariable('PN_PREWARM_SEEDS').getOrElse('')
@@ -938,6 +952,71 @@ if (nxGenericHost) {
                     def isV2 = !hasV3Magic && len % 64 == 0
                     if (!isV3 && !isV2) throw new GradleException("games/$g/vk_programs.bin is neither PNTPGRP3 (16-byte header + 144-byte records) nor a list of 64-byte records")
                     new File(o, "${g}.programs").bytes = bytes
+                }
+                if (bundlePairAssets) {
+                    def hexToBytes = { String s ->
+                        if ((s.length() & 1) != 0) return null
+                        byte[] b = new byte[s.length() >> 1]
+                        for (int i = 0; i < b.length; i++) {
+                            int hi = Character.digit(s.charAt(2 * i), 16), lo = Character.digit(s.charAt(2 * i + 1), 16)
+                            if (hi < 0 || lo < 0) return null
+                            b[i] = (byte) ((hi << 4) | lo)
+                        }
+                        b
+                    }
+                    // Byte-for-byte identical to dev.peanuts.build.ProfilePairs.of(shader_pairs.tsv, pso_pairs.tsv)
+                    def seenPairs = new HashSet<String>()
+                    def pairsOut = new java.io.ByteArrayOutputStream()
+                    ['shader_pairs.tsv', 'pso_pairs.tsv'].each { tn ->
+                        def tf = tableOf(g, tn)
+                        if (!tf.isFile()) return
+                        tf.eachLine('UTF-8') { String l ->
+                            if (l.startsWith('#')) return
+                            String[] c = l.trim().split(/\s+/)
+                            if (c.length >= 2 && c[0] ==~ /[0-9a-fA-F]{16}/ && c[1] ==~ /[0-9a-fA-F]{16}/ && seenPairs.add(c[0] + c[1])) {
+                                pairsOut.write(hexToBytes(c[0]), 0, 8)
+                                pairsOut.write(hexToBytes(c[1]), 0, 8)
+                            }
+                        }
+                    }
+                    if (pairsOut.size() > 0) new File(o, "${g}.pairs").bytes = pairsOut.toByteArray()
+
+                    // Byte-for-byte identical to dev.peanuts.build.ProfileManifest.of(pso_manifest.tsv)
+                    def mf = tableOf(g, 'pso_manifest.tsv')
+                    if (mf.isFile()) {
+                        def seenMan = new HashSet<String>()
+                        def manOut = new java.io.ByteArrayOutputStream()
+                        def shaderKey = { byte[] k, int at ->
+                            int len = 0
+                            while (len < 24 && k[at + len] != 0) len++
+                            if (len != 18 || k[at + 16] != (byte) '_' || k[at + 17] != (byte) 'b') return null
+                            for (int i = len; i < 24; i++) if (k[at + i] != 0) return null
+                            hexToBytes(new String(k, at, 16, 'ISO-8859-1'))
+                        }
+                        def u32le = { byte[] k, int at ->
+                            (k[at] & 0xffL) | ((k[at + 1] & 0xffL) << 8) | ((k[at + 2] & 0xffL) << 16) | ((k[at + 3] & 0xffL) << 24)
+                        }
+                        mf.eachLine('UTF-8') { String l ->
+                            String[] c = l.trim().split(/\s+/)
+                            if (c.length < 2 || c[0] != 'R') return
+                            byte[] k = hexToBytes(c[1])
+                            if (k == null || (k.length != 440 && k.length != 432)) return
+                            if (k[51] != 0) return
+                            byte[] vs = shaderKey(k, 0)
+                            byte[] fs = shaderKey(k, 24)
+                            boolean noFs = k[24] == 0
+                            if (vs == null || k[48] != 0 || (!noFs && (fs == null || k[49] != 1))) return
+                            byte[] rec = new byte[64]
+                            System.arraycopy(vs, 0, rec, 0, 8)
+                            if (!noFs) System.arraycopy(fs, 0, rec, 8, 8)
+                            rec[48] = (byte) (noFs ? 1 : 2)
+                            long samples = u32le(k, 88 + 56)
+                            rec[52] = (byte) ((samples == 0 || samples > 255) ? 1 : samples)
+                            rec[51] = (byte) (u32le(k, 88 + 68) != 0 ? 1 : 0)
+                            if (seenMan.add(new String(rec, 'ISO-8859-1'))) manOut.write(rec, 0, 64)
+                        }
+                        if (manOut.size() > 0) new File(o, "${g}.manifest").bytes = manOut.toByteArray()
+                    }
                 }
             }
         }

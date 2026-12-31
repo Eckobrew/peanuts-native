@@ -96,7 +96,8 @@ final class AboutPage {
         LinearLayout names = new LinearLayout(a);
         names.setOrientation(LinearLayout.VERTICAL);
         names.setPadding(PUi.dp(a, 14), 0, 0, 0);
-        names.addView(PUi.text(a, "Peanuts Native", 24, R.color.pn_text, 800));
+        String appTitle = dev.peanuts.app.BuildConfig.NX_STANDALONE_GAME.isEmpty() ? "Peanuts Native" : a.getString(R.string.app_name);
+        names.addView(PUi.text(a, appTitle, 24, R.color.pn_text, 800));
         String id = dev.peanuts.update.Shown.version(dev.peanuts.app.BuildConfig.NX_PEANUTS_ID);
         if (!id.isEmpty()) PUi.add(names, PUi.text(a, id, 15, R.color.pn_text_2, 600), 2);
         top.addView(names, PUi.weight());
@@ -106,11 +107,14 @@ final class AboutPage {
             tag.setTextIsSelectable(true);
             PUi.add(info, tag, 10, PUi.wrap());
         }
-        TextView what = PUi.body(a, "Plays your own Switch games natively on this device.");
+        TextView what = PUi.body(a, dev.peanuts.app.BuildConfig.NX_STANDALONE_GAME.isEmpty()
+                ? "Plays your own Switch games natively on this device."
+                : "Standalone native Android launcher powered by Peanuts Native.");
         what.setLineSpacing(0, 1.3f);
         PUi.add(info, what, 12);
         Flow buttons = new Flow(a, PUi.dp(a, 8));
-        buttons.addView(PUi.button(a, "Check for updates", PUi.Kind.PRIMARY, v -> update.run()));
+        if (dev.peanuts.app.BuildConfig.NX_STANDALONE_GAME.isEmpty())
+            buttons.addView(PUi.button(a, "Check for updates", PUi.Kind.PRIMARY, v -> update.run()));
         buttons.addView(PUi.button(a, "Website", PUi.Kind.TONAL, v -> open(a, AboutData.SITE)));
         buttons.addView(PUi.button(a, "GitHub", PUi.Kind.TONAL, v -> open(a, AboutData.REPO)));
         buttons.addView(PUi.button(a, "Forgejo", PUi.Kind.TONAL, v -> open(a, AboutData.MIRROR)));

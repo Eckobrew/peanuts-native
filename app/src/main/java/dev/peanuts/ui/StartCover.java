@@ -188,8 +188,17 @@ public final class StartCover extends FrameLayout implements Choreographer.Frame
             ip.rightMargin = out; ip.bottomMargin = out * 2 / 3;
             art.addView(img, ip);
         } else img = null;
-        peanut = new Shell(act);
-        peanut.setBackground(PUi.round(PUi.col(act, R.color.pn_card), nut / 2f, PUi.col(act, R.color.pn_primary_deep), PUi.dp(act, 3)));
+        boolean lumiose = Themes.LUMIOSE.equals(Themes.current(act));
+        if (lumiose) {
+            FrameLayout box = new FrameLayout(act);
+            int bs = icon != null ? 72 : 96;
+            box.addView(Themes.badge(act, bs), new LayoutParams(PUi.dp(act, bs), PUi.dp(act, bs), Gravity.CENTER));
+            box.setBackground(PUi.round(PUi.col(act, R.color.pn_card), nut / 2f, PUi.col(act, R.color.pn_primary), PUi.dp(act, 2.5f)));
+            peanut = box;
+        } else {
+            peanut = new Shell(act);
+            peanut.setBackground(PUi.round(PUi.col(act, R.color.pn_card), nut / 2f, PUi.col(act, R.color.pn_primary_deep), PUi.dp(act, 3)));
+        }
         peanut.setElevation(PUi.dp(act, 10));
         peanut.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
         art.addView(peanut, new LayoutParams(nut, nut, icon != null ? Gravity.BOTTOM | Gravity.END : Gravity.CENTER));

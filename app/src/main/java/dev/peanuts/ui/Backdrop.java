@@ -118,6 +118,7 @@ public final class Backdrop {
             case Themes.GAMEART: GameArt.paint(c, ctx, ox, oy, vw, vh); break;
             case Themes.CUSTOM: CustomTheme.paint(c, ctx, ox, oy, fw, fh, vw, vh); break;
             case Themes.WINTER: Winter.paint(c, ox, oy, fw, fh, hz, vw, vh, t); break;
+            case Themes.LUMIOSE: lumiose(c, ox, oy, fw, fh, vw, vh, t); break;
             default: break;
         }
         c.restore();
@@ -144,7 +145,7 @@ public final class Backdrop {
         Context c = v.getContext();
         String k = Themes.current(c);
         if (Themes.GAMEART.equals(k)) return GameArt.fading();
-        if (!(Themes.CLASSIC.equals(k) || Themes.AURORA.equals(k) || Themes.HORIZON.equals(k) || Themes.MONO.equals(k) || Themes.FROST.equals(k) || Themes.IRIDESCENT.equals(k) || Themes.GLASS.equals(k) || Themes.WINTER.equals(k))) return false;
+        if (!(Themes.CLASSIC.equals(k) || Themes.LUMIOSE.equals(k) || Themes.AURORA.equals(k) || Themes.HORIZON.equals(k) || Themes.MONO.equals(k) || Themes.FROST.equals(k) || Themes.IRIDESCENT.equals(k) || Themes.GLASS.equals(k) || Themes.WINTER.equals(k))) return false;
         return !reduced(c);
     }
 
@@ -583,6 +584,95 @@ public final class Backdrop {
         FILL.setShader(made("film-grain", d, 0, 0, () -> grain(d, 9, 0xFFFFFF, 12)));
         c.drawRect(ox, oy, ox + vw, oy + vh, FILL);
         FILL.setShader(null);
+    }
+
+    // ---- Lumiose Z-A: midnight slate blueprint, Zygarde hex lattice, Prism radar arcs and drifting emerald/gold motes ----
+
+    private static final float[][] LUMIOSE_MOTES = lumioseMotes(34, 73);
+
+    private static float[][] lumioseMotes(int n, long seed) {
+        Random r = new Random(seed);
+        float[][] out = new float[n][];
+        // x, y (shares), size dp, rise dp/s, alpha, isGold (0/1), phase
+        for (int i = 0; i < n; i++)
+            out[i] = new float[] {r.nextFloat(), r.nextFloat(), 2.2f + r.nextFloat() * 4.6f, 2.5f + r.nextFloat() * 5.5f,
+                    0.10f + r.nextFloat() * 0.24f, r.nextFloat() < 0.34f ? 1f : 0f, r.nextFloat() * 6.283f};
+        return out;
+    }
+
+    private static Path lumioseHexGrid(float fw, float fh) {
+        Path p = new Path();
+        float r = 34f, w = r * 1.7320508f, stepY = r * 1.5f;
+        int cols = (int) Math.ceil(fw / w) + 2, rows = (int) Math.ceil(fh / stepY) + 2;
+        for (int row = -1; row < rows; row++) {
+            float oy = row * stepY, offX = (row & 1) != 0 ? w * 0.5f : 0f;
+            for (int col = -1; col < cols; col++) {
+                float cx = col * w + offX, cy = oy;
+                for (int k = 0; k < 6; k++) {
+                    double a = Math.PI / 6.0 + k * Math.PI / 3.0;
+                    float vx = cx + r * (float) Math.cos(a), vy = cy + r * (float) Math.sin(a);
+                    if (k == 0) p.moveTo(vx, vy); else p.lineTo(vx, vy);
+                }
+                p.close();
+            }
+        }
+        return p;
+    }
+
+    private static void lumiose(Canvas c, float ox, float oy, float fw, float fh, float vw, float vh, double t) {
+        FILL.setShader(made("lumiose-sky", fw, fh, 0, () -> new LinearGradient(0, 0, fw * 0.25f, fh,
+                new int[] {0xFF060D15, 0xFF091826, 0xFF07131D}, new float[] {0f, 0.52f, 1f}, Shader.TileMode.CLAMP)));
+        c.drawRect(ox, oy, ox + vw, oy + vh, FILL);
+        float big = Math.max(fw, fh), cx = fw * 0.52f, cy = fh * 0.36f;
+        // Subtle Prism Tower gold aura near the upper center and Zygarde emerald aura below
+        FILL.setShader(made("lumiose-gold", fw, fh, 0, () -> new RadialGradient(cx, fh * 0.14f, big * 0.50f,
+                new int[] {0x26F4C64E, 0x0BF4C64E, 0x00F4C64E}, new float[] {0f, 0.45f, 1f}, Shader.TileMode.CLAMP)));
+        c.drawRect(ox, oy, ox + vw, oy + vh, FILL);
+        FILL.setShader(made("lumiose-emerald", fw, fh, 0, () -> new RadialGradient(fw * 0.48f, fh * 0.86f, big * 0.62f,
+                new int[] {0x2E2EE6A6, 0x1015C489, 0x0015C489}, new float[] {0f, 0.50f, 1f}, Shader.TileMode.CLAMP)));
+        c.drawRect(ox, oy, ox + vw, oy + vh, FILL);
+        FILL.setShader(null);
+        // Hexagonal Zygarde-cell blueprint lattice
+        Path hex = made("lumiose-hex", fw, fh, 0, () -> lumioseHexGrid(fw, fh));
+        LINE.setColor(0x162EE6A6);
+        LINE.setStrokeWidth(0.9f);
+        c.drawPath(hex, LINE);
+        // Concentric Lumiose redevelopment radar arcs centered behind the hero area
+        for (int i = 0; i < 4; i++) {
+            float rad = big * (0.16f + i * 0.13f);
+            float sweep = 58f + i * 24f;
+            float start = (float) ((i * 87 + t * (i % 2 == 0 ? 1.8 : -1.3)) % 360.0);
+            LINE.setColor(i % 2 == 0 ? 0x262EE6A6 : 0x22F4C64E);
+            LINE.setStrokeWidth(i == 0 ? 1.6f : 1.1f);
+            c.drawArc(cx - rad, cy - rad, cx + rad, cy + rad, start, sweep, false, LINE);
+        }
+        // Subtle stylized Prism geometric spire lines
+        float topY = fh * 0.08f, baseY = fh * 0.68f, halfW = Math.min(fw, fh) * 0.17f;
+        LINE.setColor(0x14F4C64E);
+        LINE.setStrokeWidth(1.0f);
+        c.drawLine(cx, topY, cx - halfW, baseY, LINE);
+        c.drawLine(cx, topY, cx + halfW, baseY, LINE);
+        c.drawLine(cx - halfW * 0.45f, fh * 0.35f, cx + halfW * 0.45f, fh * 0.35f, LINE);
+        // Drifting emerald and gold diamond motes
+        Path mote = new Path();
+        for (float[] m : LUMIOSE_MOTES) {
+            float px = m[0] * fw + (float) Math.sin(t * 0.35 + m[6]) * 6f;
+            float py = (float) ((((m[1] - t * m[3] / Math.max(1f, fh)) % 1.0) + 1.0) % 1.0) * fh;
+            float s = m[2];
+            if (px < ox - s - 4 || px > ox + vw + s + 4 || py < oy - s - 4 || py > oy + vh + s + 4) continue;
+            mote.reset();
+            mote.moveTo(px, py - s);
+            mote.lineTo(px + s * 0.85f, py);
+            mote.lineTo(px, py + s);
+            mote.lineTo(px - s * 0.85f, py);
+            mote.close();
+            int base = m[5] > 0.5f ? 0xFFF4C64E : 0xFF2EE6A6;
+            float pulse = 0.72f + 0.28f * (float) Math.sin(t * 0.9 + m[6]);
+            FILL.setColor(base);
+            FILL.setAlpha(Math.round(m[4] * pulse * 255));
+            c.drawPath(mote, FILL);
+        }
+        FILL.setAlpha(255);
     }
 
     /** n stars: {x, y as parts of the field (y up to maxY), radius dp, alpha}, the same every time */

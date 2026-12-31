@@ -224,7 +224,10 @@ public final class GenericProfile {
             try (InputStream in = c.getAssets().open(TOOLS)) {
                 bytes = ProfilePairs.fromStream(in, titleId);
             } catch (FileNotFoundException none) {
-                return null;
+                File bundled = asset(c, dest, installed, false);
+                if (bundled != null && bundled.length() > 0) return bundled;
+                File kept = Kits.kept(packDir, Kits.PAIRS);
+                return kept != null && kept.length() > 0 ? kept : null;
             }
         }
         return install(new ByteArrayInputStream(bytes), dest, installed);
@@ -255,7 +258,10 @@ public final class GenericProfile {
             try (InputStream in = c.getAssets().open(TOOLS)) {
                 bytes = ProfileManifest.fromStream(in, titleId);
             } catch (FileNotFoundException none) {
-                return null;
+                File bundled = asset(c, dest, installed, false);
+                if (bundled != null && bundled.length() > 0) return bundled;
+                File kept = Kits.kept(packDir, Kits.MANIFEST);
+                return kept != null && kept.length() > 0 ? kept : null;
             }
         }
         return install(new ByteArrayInputStream(bytes), dest, installed);

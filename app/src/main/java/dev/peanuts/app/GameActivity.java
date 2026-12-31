@@ -1679,7 +1679,15 @@ public final class GameActivity extends Activity implements SurfaceHolder.Callba
         inputManager.registerInputDeviceListener(this, ui);
         padMotion = new PadMotion();
         order = new PadOrder(new PadOrder.Host() {
-            @Override public int add(PadOrder.Pad p) { padSetup(p.id); int pl = Native.deviceAdded(p.id, p.name, false); if (pl >= 0) padConnected(p.id); return pl; }
+            @Override public int add(PadOrder.Pad p) {
+                padSetup(p.id);
+                int pl = Native.deviceAdded(p.id, p.name, false);
+                if (pl >= 0) {
+                    padConnected(p.id);
+                    if (!BuildConfig.NX_STANDALONE_GAME.isEmpty() && p.external && p.full) controls.setGamepad(true);
+                }
+                return pl;
+            }
             @Override public int first(PadOrder.Pad p) {
                 int pl = Native.deviceFirst(p.id, p.name);
                 if (pl == 0 && rumble != null) rumble.reroute(pads);   // two players traded devices: each gets its device's vibrator

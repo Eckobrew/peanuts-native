@@ -1556,6 +1556,7 @@ final class TouchControls extends View implements dev.peanuts.companion.ArrangeS
         line.setStrokeWidth(Math.max(1.5f, 1.6f * dp));
         if (editing) { drawControls(c); drawEditor(c, dp); return; }
         // The show / hide button (when it is on): a small pad outline, quiet over the game, fainter still while the controls are hidden
+        painter.lumiose = dev.peanuts.ui.Themes.LUMIOSE.equals(dev.peanuts.ui.Themes.current(getContext()));
         boolean on = active();
         if (button) painter.toggle(c, tx, ty, tr, on);
         if (!on) return;
@@ -1564,6 +1565,7 @@ final class TouchControls extends View implements dev.peanuts.companion.ArrangeS
 
     /** Each control in the look of ControlsPainter, with its colour from the layout's look (Colors; the app theme's colour for App theme) */
     private void drawControls(Canvas c) {
+        painter.lumiose = dev.peanuts.ui.Themes.LUMIOSE.equals(dev.peanuts.ui.Themes.current(getContext()));
         painter.opacity = opacity;
         int accent = getContext().getColor(R.color.pn_accent);
         boolean[] dir = new boolean[4];

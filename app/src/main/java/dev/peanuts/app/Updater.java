@@ -101,7 +101,7 @@ final class Updater {
     }
 
     /** Whether this app checks at all: the release app, or a test app with an update.txt naming a repository or a URL */
-    static boolean available(Context c) { return !sources(c).isEmpty(); }
+    static boolean available(Context c) { return BuildConfig.NX_STANDALONE_GAME.isEmpty() && !sources(c).isEmpty(); }
 
     static final String PEANUTS_REPO = "igawa6/peanuts-native";   // where the Peanuts app's releases are published
 
@@ -231,6 +231,7 @@ final class Updater {
 
     /** Home's start (MainActivity.onCreate, once per process): old downloads go, then the check; a newer release opens the release page */
     static void onStart(Activity a) {
+        if (!BuildConfig.NX_STANDALONE_GAME.isEmpty()) return;   // standalone game builds never prompt to replace themselves with generic Peanuts Native
         if (dev.peanuts.ui.UpdatePage.onStart(a, peanuts(a), checks(a))) return;   // the app's update is dev.peanuts.update's (peanuts-docs/development/UPDATES.md)
         if (checkedThisStart) return;
         checkedThisStart = true;

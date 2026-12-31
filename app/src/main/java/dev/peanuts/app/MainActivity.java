@@ -122,6 +122,18 @@ public final class MainActivity extends Activity {
         build();
     }
 
+    /** Opens Settings and optionally jumps directly to a section key (e.g. "graphics", "controls", "console"). */
+    void openSettingsSection(String section) {
+        page(true);
+        if (section != null && !section.isEmpty() && !dev.peanuts.ui.SettingsPage.go(this, section))
+            pageRoot().post(() -> dev.peanuts.ui.SettingsPage.go(this, section));
+    }
+
+    /** Rebuilds Home if it is currently showing (used by StandaloneHub while OBB extraction progresses). */
+    void refreshHomeIfVisible() {
+        if (!isFinishing() && !isDestroyed() && onHome()) build();
+    }
+
     private void closeAdvanced() {
         advancedOpen = false;
         build();
@@ -311,6 +323,11 @@ public final class MainActivity extends Activity {
 
     private void buildHome(LinearLayout content) {
         overlayRow = null;
+        if (dev.peanuts.ui.StandaloneHub.isStandalone()) {
+            gameBox = null;
+            dev.peanuts.ui.StandaloneHub.build(this, content);
+            return;
+        }
         // one bar at the top right (dev.peanuts.ui.HomeBar): the library's Find, Sort, View and Build all and the app's update
         // (dev.peanuts.ui.Library.headerTools; on a phone held upright the library's are the dock's), then FAQ and Settings. Screens off is on the Builds page, where builds are
         LinearLayout trailing = dev.peanuts.ui.Library.headerTools(this);
@@ -525,7 +542,9 @@ public final class MainActivity extends Activity {
     /** The settings rows' current values (after a dialog, on resume) */
     private void refreshSettings() {
         if (overlayRow == null) return;
-        updateRow.value("Peanuts Native " + Updater.version(this) + (Updater.available(this) ? "" : " · release app only"));   // PEANUTS: rebrand
+        updateRow.value(BuildConfig.NX_STANDALONE_GAME.isEmpty()
+                ? "Peanuts Native " + Updater.version(this) + (Updater.available(this) ? "" : " · release app only")
+                : getString(R.string.app_name) + " " + BuildConfig.VERSION_NAME + " · standalone build");   // PEANUTS: rebrand
         boolean ov = Prefs.overlay(this);
         if (overlayRow.toggle.isChecked() != ov) overlayRow.toggle.setChecked(ov);
         int level = dev.peanuts.overlay.HudSettings.level(this);
@@ -613,6 +632,7 @@ public final class MainActivity extends Activity {
         super.onResume();
         resumed = true;
         if (gameBox != null && Game.load(this).size() != games.size()) refresh();   // a card FrontendLaunch added while Home was in the background
+        if (dev.peanuts.ui.StandaloneHub.isStandalone()) { dev.peanuts.ui.StandaloneHub.onResume(this); if (onHome()) build(); }
         onResumeViews();
         Ondevice.resume(this);
         Updater.resume(this);   // back from "Install unknown apps" with an update download waiting
@@ -1055,7 +1075,7 @@ public final class MainActivity extends Activity {
         Ui.add(content, Ui.button(this, "Remove from list", Ui.Kind.DANGER, v -> { page(false); confirmRemove(g); }), 12, Ui.wrap());
     }
 
-    private void openAccessSettings() {
+    void openAccessSettings() {
         try {
             startActivity(new Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, Uri.parse("package:" + getPackageName())));
         } catch (Exception e) {
@@ -1215,6 +1235,7 @@ public final class MainActivity extends Activity {
             return;
         }
         if (result != RESULT_OK || data == null || data.getData() == null) return;
+        if (request == dev.peanuts.ui.StandaloneHub.REQ_PICK_OBB) { dev.peanuts.ui.StandaloneHub.onObbPicked(this, data.getData()); return; }
         if (request == PICK_DRIVER) { GpuDriver.picked(this, data.getData()); return; }
         if (GameCopy.activityResult(this, request, data)) return;
         if (PackUi.documentResult(this, request, data.getData())) return;
