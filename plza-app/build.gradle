@@ -1,0 +1,202 @@
+plugins {
+    id 'com.android.application' version '8.13.2'
+}
+
+def repo = file('..')
+def titleId = '0100F43008C44000'
+def gameName = 'Pokémon Legends: Z-A'
+def plzaVersion = providers.gradleProperty('plzaVersion').getOrElse(new File(repo, 'VERSION').isFile() ? new File(repo, 'VERSION').text.trim() : '0.2.3')
+def plzaVersionCode = providers.gradleProperty('plzaVersionCode').getOrElse('200300').toInteger()
+def plzaLsfg = providers.gradleProperty('plzaLsfg').getOrElse('true') != 'false'
+def plzaZerofg = plzaLsfg && providers.gradleProperty('plzaZerofg').getOrElse('true') != 'false'
+
+def plzaSignStore = System.getenv('PLZA_SIGN_STORE')
+def plzaSignAlias = System.getenv('PLZA_SIGN_ALIAS')
+def plzaSignPass = System.getenv('PLZA_SIGN_PASS')
+def hasPlzaSign = plzaSignStore && plzaSignAlias && plzaSignPass && new File(plzaSignStore).isFile()
+
+def gameTsv = new File(repo, "games/${titleId}/game.tsv")
+if (!gameTsv.isFile()) throw new GradleException("Missing game profile: ${gameTsv}")
+def tsvRows = { String key ->
+    gameTsv.readLines('UTF-8').findAll { it.startsWith(key + '\t') }.collect { it.split('\t') }
+}
+def fpsLocker = (tsvRows('fpslocker') + tsvRows('fps_memory')).collect { c -> c[1..5].join(',') }.join(';')
+def fpsLockerPlan = (tsvRows('fpslocker_plan') + tsvRows('fps_plan')).collect { c -> c[1..4].join(',') }.join(';')
+def vkChainHdr = new File(repo, 'engine/gfx/nvn/dmsh_chain_vk.h')
+def vkChainMatcher = vkChainHdr.isFile() ? (vkChainHdr.text =~ /#define\s+DMSH_VK_CHAIN\s+"([^"]*)"/) : null
+def dmshVkChain = (vkChainMatcher != null && vkChainMatcher.find()) ? vkChainMatcher.group(1) : ''
+
+def tableLookup = { String name ->
+    def own = new File(repo, "games/${titleId}/${name}")
+    if (own.isFile()) return own
+    def run = providers.exec {
+        commandLine(['python3', new File(repo, 'scripts/tables.py').path, 'paths', titleId])
+        ignoreExitValue = true
+    }
+    if (run.result.get().exitValue == 0) {
+        for (String line : run.standardOutput.asText.get().readLines()) {
+            def c = line.split('\t')
+            if (c.size() >= 3 && c[0] == titleId && c[1] == name) {
+                def f = new File(c[2])
+                if (f.isFile()) return f
+            }
+        }
+    }
+    return own
+}
+
+android {
+    namespace 'com.plza.recomp'
+    compileSdk 36
+    ndkVersion '28.2.13676358'
+
+    defaultConfig {
+        applicationId 'com.plza.recomp'
+        resValue 'string', 'app_name', gameName
+        minSdk 31
+        targetSdk 35
+        versionCode plzaVersionCode
+        versionName plzaVersion
+        ndk { abiFilters 'arm64-v8a' }
+
+        buildConfigField 'String', 'TITLE_ID', "\"${titleId}\""
+        buildConfigField 'String', 'GAME_NAME', "\"${gameName}\""
+        buildConfigField 'String', 'DMSH_VK_CHAIN', "\"${dmshVkChain}\""
+        buildConfigField 'String', 'FPSLOCKER', "\"${fpsLocker}\""
+        buildConfigField 'String', 'FPSLOCKER_PLAN', "\"${fpsLockerPlan}\""
+        buildConfigField 'boolean', 'LSFG_ENABLED', "${plzaLsfg}"
+        buildConfigField 'boolean', 'ZEROFG_ENABLED', "${plzaZerofg}"
+
+        externalNativeBuild {
+            cmake {
+                arguments '-DGAME=0100F43008C44000',
+                        '-DNX_GENERIC_HOST=OFF',
+                        '-DNX_MINIMAL_STANDALONE=ON',
+                        '-DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON',
+                        "-DNX_LSFG=${plzaLsfg ? 'ON' : 'OFF'}",
+                        "-DNX_ZEROFG=${plzaZerofg ? 'ON' : 'OFF'}"
+                targets 'nxhost', 'plza_jni', 'nxadreno', 'hook_impl', 'main_hook'
+            }
+        }
+    }
+
+    buildFeatures {
+        buildConfig true
+    }
+
+    signingConfigs {
+        if (hasPlzaSign) {
+            plza {
+                storeFile file(plzaSignStore)
+                storePassword plzaSignPass
+                keyAlias plzaSignAlias
+                keyPassword plzaSignPass
+            }
+        }
+    }
+
+    buildTypes {
+        debug {
+            jniDebuggable true
+        }
+        release {
+            debuggable false
+            minifyEnabled true
+            shrinkResources true
+            proguardFiles 'proguard-rules.pro'
+            signingConfig hasPlzaSign ? signingConfigs.plza : signingConfigs.debug
+        }
+    }
+
+    externalNativeBuild {
+        cmake {
+            path 'src/main/cpp/CMakeLists.txt'
+            version '3.22.1'
+        }
+    }
+
+    packaging {
+        jniLibs {
+            useLegacyPackaging false
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    lint {
+        abortOnError false
+        checkReleaseBuilds false
+    }
+}
+
+def genAssetsDir = layout.buildDirectory.dir('generated/plza/assets')
+
+def plzaPairsAsset = tasks.register('plzaPairsAsset') {
+    def shaderPairs = tableLookup('shader_pairs.tsv')
+    def psoPairs = tableLookup('pso_pairs.tsv')
+    if (shaderPairs.isFile()) inputs.file(shaderPairs)
+    if (psoPairs.isFile()) inputs.file(psoPairs)
+    def outFile = genAssetsDir.map { it.file("shaders/${titleId}.pairs") }
+    outputs.file(outFile)
+    doLast {
+        def hexToBytes = { String s ->
+            byte[] b = new byte[s.length() >> 1]
+            for (int i = 0; i < b.length; i++) {
+                b[i] = (byte) ((Character.digit(s.charAt(2 * i), 16) << 4) | Character.digit(s.charAt(2 * i + 1), 16))
+            }
+            b
+        }
+        def seen = new HashSet<String>()
+        def buf = new ByteArrayOutputStream()
+        [shaderPairs, psoPairs].each { File tf ->
+            if (!tf.isFile()) return
+            tf.eachLine('UTF-8') { String l ->
+                if (l.startsWith('#')) return
+                String[] c = l.trim().split(/\s+/)
+                if (c.length >= 2 && c[0] ==~ /[0-9a-fA-F]{16}/ && c[1] ==~ /[0-9a-fA-F]{16}/ && seen.add(c[0] + c[1])) {
+                    buf.write(hexToBytes(c[0]), 0, 8)
+                    buf.write(hexToBytes(c[1]), 0, 8)
+                }
+            }
+        }
+        def target = outFile.get().asFile
+        target.parentFile.mkdirs()
+        if (buf.size() == 0) throw new GradleException("No shader pairs found for ${titleId} (checked ${shaderPairs} and ${psoPairs})")
+        target.bytes = buf.toByteArray()
+        logger.lifecycle("plzaPairsAsset: ${seen.size()} pairs (${target.length()} bytes)")
+    }
+}
+
+def plzaFontAssets = tasks.register('plzaFontAssets') {
+    def srcFont = new File(repo, 'third_party/fonts/NotoSans-Regular-subset.ttf')
+    def extTool = new File(repo, 'packer/make_ext_font.py')
+    inputs.file(srcFont)
+    inputs.file(extTool)
+    def outDir = genAssetsDir.map { it.dir('fonts') }
+    outputs.dir(outDir)
+    doLast {
+        def d = outDir.get().asFile
+        d.mkdirs()
+        def stdOut = new File(d, 'standard.ttf')
+        java.nio.file.Files.copy(srcFont.toPath(), stdOut.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING)
+        def extOut = new File(d, 'nintendo_ext.ttf')
+        def p = new ProcessBuilder(['python3', extTool.path, extOut.path, srcFont.path]).redirectErrorStream(true).start()
+        def txt = p.inputStream.text
+        if (p.waitFor() != 0 || !extOut.isFile()) throw new GradleException("make_ext_font.py failed:\n${txt}")
+        logger.lifecycle(txt.trim())
+    }
+}
+
+android.sourceSets.main.assets.srcDir(genAssetsDir)
+tasks.named('preBuild') { dependsOn plzaPairsAsset, plzaFontAssets }
+tasks.matching { it.name == 'packageRelease' }.configureEach { outputs.upToDateWhen { false } }
+
+tasks.register('apk', Copy) {
+    dependsOn 'assembleRelease'
+    from(layout.buildDirectory.dir('outputs/apk/release')) { include '*.apk' }
+    into layout.projectDirectory.dir('out')
+    rename { 'pokemon-legends-za-android.apk' }
+}

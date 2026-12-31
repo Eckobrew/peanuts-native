@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Standalone Pokémon Legends: Z-A adaptive foreground (66dp safe zone inside 108dp canvas) -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" xmlns:aapt="http://schemas.android.com/aapt" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+    <!-- Ambient emerald/gold radial wash -->
+    <path android:pathData="M0,0 h108 v108 h-108 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient android:type="radial" android:centerX="54" android:centerY="46" android:gradientRadius="56">
+                <item android:offset="0" android:color="#2E2EE6A6" />
+                <item android:offset="0.55" android:color="#1215C489" />
+                <item android:offset="1" android:color="#00071018" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <!-- Concentric Lumiose blueprint rings -->
+    <path android:pathData="M24,54 a30,30 0 1,1 60,0" android:fillColor="#00000000" android:strokeColor="#3A2EE6A6" android:strokeWidth="1.2" android:strokeLineCap="round" />
+    <path android:pathData="M24,54 a30,30 0 0,0 60,0" android:fillColor="#00000000" android:strokeColor="#33F4C64E" android:strokeWidth="1.0" android:strokeLineCap="round" />
+    <!-- Outer hexagonal crest (safe zone: x 28..80, y 24..84) -->
+    <path android:pathData="M54,23 L80,38.5 L80,69.5 L54,85 L28,69.5 L28,38.5 Z" android:fillColor="#FF0D1E2E" android:strokeWidth="2.8" android:strokeLineJoin="round">
+        <aapt:attr name="android:strokeColor">
+            <gradient android:type="linear" android:startX="28" android:startY="23" android:endX="80" android:endY="85">
+                <item android:offset="0" android:color="#FF4CE6A0" />
+                <item android:offset="0.55" android:color="#FF2EE6A6" />
+                <item android:offset="1" android:color="#FFF4C64E" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <!-- Inner hex echo -->
+    <path android:pathData="M54,29 L74.5,41 L74.5,67 L54,79 L33.5,67 L33.5,41 Z" android:fillColor="#00000000" android:strokeColor="#40F4C64E" android:strokeWidth="0.9" android:strokeLineJoin="round" />
+    <!-- Crisp geometric Z emblem -->
+    <path android:pathData="M40,40 L68,40 L44,68 L68,68" android:fillColor="#00000000" android:strokeWidth="5.4" android:strokeLineCap="round" android:strokeLineJoin="round">
+        <aapt:attr name="android:strokeColor">
+            <gradient android:type="linear" android:startX="40" android:startY="40" android:endX="68" android:endY="68">
+                <item android:offset="0" android:color="#FF4CE6A0" />
+                <item android:offset="0.5" android:color="#FFEEF7FA" />
+                <item android:offset="1" android:color="#FFF4C64E" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <!-- Center Prism gold diamond -->
+    <path android:pathData="M54,47.5 L58.8,54 L54,60.5 L49.2,54 Z" android:fillColor="#FFF4C64E" android:strokeColor="#FF071018" android:strokeWidth="1.2" android:strokeLineJoin="round" />
+    <!-- Vertex nodes -->
+    <path android:pathData="M54,23 m-2.2,0 a2.2,2.2 0 1,0 4.4,0 a2.2,2.2 0 1,0 -4.4,0" android:fillColor="#FFF4C64E" />
+    <path android:pathData="M54,85 m-2.2,0 a2.2,2.2 0 1,0 4.4,0 a2.2,2.2 0 1,0 -4.4,0" android:fillColor="#FF4CE6A0" />
+</vector>

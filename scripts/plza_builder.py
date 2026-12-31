@@ -21,7 +21,7 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parents[1]
 TITLE_ID = '0100F43008C44000'
 GAME_NAME = 'Pokémon Legends: Z-A'
-APP_ID = 'dev.nxnative.android.plza'
+APP_ID = 'com.plza.recomp'
 OBB_FORMAT = 1
 OBB_MANIFEST = 'plza-obb.json'
 OBB_DEST_DIR = f'/sdcard/Android/obb/{APP_ID}'
@@ -36,13 +36,14 @@ ARTIFACT_APK = ARTIFACTS_DIR / 'pokemon-legends-za-android.apk'
 WORK_DIR = REPO.parent / 'plza-work'
 REQUIRED_LIBS = [
     'lib/arm64-v8a/libnxhost.so',
-    'lib/arm64-v8a/libnxlaunch.so',
+    'lib/arm64-v8a/libplza_jni.so',
     'lib/arm64-v8a/libnxadreno.so',
     'lib/arm64-v8a/libhook_impl.so',
     'lib/arm64-v8a/libmain_hook.so',
-    'lib/arm64-v8a/libpntouch.so',
 ]
 FORBIDDEN_ENTRIES = [
+    'lib/arm64-v8a/libnxlaunch.so',
+    'lib/arm64-v8a/libpntouch.so',
     'lib/arm64-v8a/libpython3.14.so',
     'lib/arm64-v8a/libpeanuts_pack.so',
     'lib/arm64-v8a/libnximport.so',
@@ -50,11 +51,12 @@ FORBIDDEN_ENTRIES = [
     'lib/arm64-v8a/libpn_mod_dbfz.so',
     'assets/pack/tools.zip',
     'assets/pack/python.zip',
+    'assets/pnk-trust/root_keys.toml',
+    f'assets/profiles/{TITLE_ID}.profile.bin',
 ]
 REQUIRED_ASSETS = [
-    f'assets/profiles/{TITLE_ID}.profile.bin',
-    f'assets/profiles/{TITLE_ID}.seed',
-    f'assets/profiles/{TITLE_ID}.pairs',
+    f'assets/shaders/{TITLE_ID}.pairs',
+    'assets/fonts/standard.ttf',
     'assets/fonts/nintendo_ext.ttf',
 ]
 
@@ -304,7 +306,11 @@ def verify_apk(apk_path, expect_lsfg=True):
                 die(f'APK missing required entry: {req}')
         for bad in FORBIDDEN_ENTRIES:
             if bad in names:
-                die(f'APK unexpectedly contains on-device packer entry: {bad}')
+                die(f'APK unexpectedly contains forbidden entry: {bad}')
+        for name in sorted(names):
+            if name.startswith('classes') and name.endswith('.dex'):
+                if b'Ldev/peanuts/' in zf.read(name):
+                    die(f'APK DEX unexpectedly references dev.peanuts: {name}')
     size_mb = apk_path.stat().st_size / (1024 * 1024)
     vc = apk_version_code(apk_path)
     say(f'[PASS] Verified {apk_path.name}: {size_mb:.2f} MiB, package={APP_ID}, versionCode={vc}, label={GAME_NAME}')
@@ -313,29 +319,25 @@ def verify_apk(apk_path, expect_lsfg=True):
 def cmd_apk(args):
     env = tool_env()
     ver = args.version or version_name()
-    app_dir = REPO / 'app'
+    plza_dir = REPO / 'plza-app'
+    gradlew = REPO / 'app' / 'gradlew'
     gradle_cmd = [
-        './gradlew',
-        'clean' if args.clean else 'apk',
+        str(gradlew),
+        '-p',
+        str(plza_dir),
     ]
     if args.clean:
-        gradle_cmd.append('apk')
+        gradle_cmd.append('clean')
     gradle_cmd += [
-        '-PnxApp=peanuts',
-        '-PnxAppId=plza',
-        f'-PnxGames={TITLE_ID}',
-        '-PnxGenericHost=true',
-        '-PnxPackEngine=fake',
-        f'-PnxStandaloneGame={TITLE_ID}',
-        f'-PnxLabel={GAME_NAME}',
-        f'-PnxVersion={ver}',
+        'apk',
+        f'-PplzaVersion={ver}',
     ]
     if args.no_lsfg:
-        gradle_cmd.append('-PnxLsfg=false')
-    run_cmd(gradle_cmd, env=env, cwd=app_dir, dry=args.dry_run)
+        gradle_cmd.append('-PplzaLsfg=false')
+    run_cmd(gradle_cmd, env=env, cwd=plza_dir, dry=args.dry_run)
     if args.dry_run:
         return
-    built = app_dir / 'out' / 'nxnative-android-plza.apk'
+    built = plza_dir / 'out' / 'pokemon-legends-za-android.apk'
     if not built.is_file():
         die(f'Expected Gradle output missing: {built}')
     ARTIFACTS_DIR.mkdir(parents=True, exist_ok=True)

@@ -1,0 +1,10 @@
+{
+  global:
+    nxhost_main;
+    nxhost_*;
+    nxhost_set_window;
+    nxhost_vk_selftest;
+    Java_*;
+  local:
+    *;
+};

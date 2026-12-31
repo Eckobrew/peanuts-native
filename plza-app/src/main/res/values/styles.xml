@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.Plza" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">#FF071018</item>
+        <item name="android:colorPrimary">#FF2EE6A6</item>
+        <item name="android:colorPrimaryDark">#FF071018</item>
+        <item name="android:colorAccent">#FF2EE6A6</item>
+        <item name="android:colorControlActivated">#FF2EE6A6</item>
+        <item name="android:colorBackground">#FF071018</item>
+        <item name="android:textColorPrimary">#FFEEF7FA</item>
+        <item name="android:textColorSecondary">#FF90B4C7</item>
+        <item name="android:statusBarColor">#FF071018</item>
+        <item name="android:navigationBarColor">#FF071018</item>
+        <item name="android:alertDialogTheme">@style/Theme.Plza.Dialog</item>
+        <item name="android:windowLayoutInDisplayCutoutMode">shortEdges</item>
+    </style>
+
+    <style name="Theme.Plza.Game" parent="android:Theme.Material.NoActionBar.Fullscreen">
+        <item name="android:windowBackground">#FF000000</item>
+        <item name="android:colorAccent">#FF2EE6A6</item>
+        <item name="android:colorControlActivated">#FF2EE6A6</item>
+        <item name="android:alertDialogTheme">@style/Theme.Plza.Dialog</item>
+        <item name="android:windowLayoutInDisplayCutoutMode">shortEdges</item>
+    </style>
+
+    <style name="Theme.Plza.Dialog" parent="android:Theme.Material.Dialog.Alert">
+        <item name="android:colorAccent">#FF2EE6A6</item>
+        <item name="android:colorControlActivated">#FF2EE6A6</item>
+        <item name="android:colorBackground">#FF0E1C2A</item>
+        <item name="android:windowBackground">@drawable/plza_dialog_bg</item>
+        <item name="android:textColor">#FFEEF7FA</item>
+        <item name="android:textColorPrimary">#FFEEF7FA</item>
+        <item name="android:textColorSecondary">#FF90B4C7</item>
+        <item name="android:textColorAlertDialogListItem">#FFEEF7FA</item>
+        <item name="android:backgroundDimAmount">0.68</item>
+        <item name="android:windowLayoutInDisplayCutoutMode">shortEdges</item>
+    </style>
+</resources>

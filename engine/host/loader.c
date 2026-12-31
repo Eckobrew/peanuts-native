@@ -222,7 +222,7 @@ static void *force_lookup(const char *name) {
 #ifdef PN_AMIIBO   // a game the player turned amiibo on for (PN_AMIIBO=1) gets engine/peanuts/peanuts_amiibo.c's nfc and nfp in place of hle_sdk16.c's; NULL for any other
     { void *peanuts_amiibo_force(const char *), *hlecount_wrap(const char *, const char *, void *); void *p = peanuts_amiibo_force(name); if (p) return hlecount_wrap("FORCE", name, p); }
 #endif
-#if PLAT_ANDROID   // the online hooks (engine/peanuts/net, Android's host only) win while PN_ONLINE=1
+#if PLAT_ANDROID && !defined(NX_MINIMAL_STANDALONE)   // the online hooks (engine/peanuts/net, Android's host only) win while PN_ONLINE=1
     { void *pn_force_lookup(const char *); void *pn = pn_force_lookup(name); if (pn) return pn; }
 #endif
     if (!g_fmask) return NULL;
