@@ -40,12 +40,14 @@ REQUIRED_LIBS = [
     'lib/arm64-v8a/libnxadreno.so',
     'lib/arm64-v8a/libhook_impl.so',
     'lib/arm64-v8a/libmain_hook.so',
-    'lib/arm64-v8a/libpeanuts_pack.so',
-    'lib/arm64-v8a/libnximport.so',
     'lib/arm64-v8a/libpntouch.so',
 ]
 FORBIDDEN_ENTRIES = [
     'lib/arm64-v8a/libpython3.14.so',
+    'lib/arm64-v8a/libpeanuts_pack.so',
+    'lib/arm64-v8a/libnximport.so',
+    'lib/arm64-v8a/libpn_mod_ctgp.so',
+    'lib/arm64-v8a/libpn_mod_dbfz.so',
     'assets/pack/tools.zip',
     'assets/pack/python.zip',
 ]

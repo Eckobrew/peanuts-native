@@ -44,8 +44,10 @@ public final class StandaloneBridge {
         if (!(a instanceof MainActivity)) return;
         MainActivity m = (MainActivity) a;
         Game g = findGame(a, titleId);
-        if (g != null) GameSettings.openOn(m, g, GameSettings.PERFORMANCE);
-        else m.openSettingsSection("graphics");
+        if (g != null) {
+            dev.peanuts.ui.GamePage.openAt(dev.peanuts.ui.GameAreas.GRAPHICS);
+            GameSettings.openOn(m, g, GameSettings.PERFORMANCE);
+        } else m.openSettingsSection("graphics");
     }
 
     public static void openSaves(Activity a, String titleId) {

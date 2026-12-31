@@ -42,6 +42,17 @@ final class ModsPanel {
     /** SidePanel.open: the tabs (SidePanel.TAB_NAMES, TAB_GENERAL) and the tab to open on; tab: the one the panel has now */
     static int opening(SidePanel p, Activity a, String titleId, int tab) {
         String was = SidePanel.TAB_NAMES[Math.min(tab, SidePanel.TAB_NAMES.length - 1)];
+        if (!BuildConfig.NX_STANDALONE_GAME.isEmpty()) {
+            shows = false;
+            SidePanel.TAB_NAMES = new String[] {"Performance", "Display", "Controls"};
+            SidePanel.TAB_PERF = 0;
+            SidePanel.TAB_DISPLAY = 1;
+            SidePanel.TAB_CONTROLS = 2;
+            SidePanel.TAB_GENERAL = -1;
+            opened = true;
+            for (int i = 0; i < SidePanel.TAB_NAMES.length; i++) if (SidePanel.TAB_NAMES[i].equals(was)) return i;
+            return 0;
+        }
         // The quick menu's tabs (InGamePanel, dev.peanuts.ingame.Rail): Peanuts (InGamePeanuts), Performance, Display, Cheats, Mods, Players, Controls, General (the menu's own
         // settings). Cheats and Mods each only when there is something to show (ModsTab.wanted, by half); Players while the run has Peanuts Local
         String g = a.getIntent().getStringExtra("game"), pk = a.getIntent().getStringExtra("pack");

@@ -536,11 +536,11 @@ android {
                 arguments "-DNX_ZEROFG=${nxZerofg ? 'ON' : 'OFF'}"
                 if (nxGenericHost) {
                     arguments '-DNX_GENERIC_HOST=ON', '-DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON', "-DNX_LSFG=${nxLsfg ? 'ON' : 'OFF'}"
-                    targets(*(['nxhost', 'nxlaunch', 'nxadreno', 'hook_impl', 'main_hook'] + nxModLibs + (nxApp == 'peanuts' ? ['nximport', 'pntouch'] : [])))
+                    targets(*(!nxStandaloneGame.isEmpty() ? ['nxhost', 'nxlaunch', 'nxadreno', 'hook_impl', 'main_hook', 'pntouch'] : (['nxhost', 'nxlaunch', 'nxadreno', 'hook_impl', 'main_hook'] + nxModLibs + (nxApp == 'peanuts' ? ['nximport', 'pntouch'] : []))))
                 } else {
                     arguments "-DNX_GAMES=${nxGames.join(',')}", '-DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON', "-DNX_LSFG=${nxLsfg ? 'ON' : 'OFF'}"
                     // a host and its shim per game, then the custom GPU drivers' loader and hooks (DM_VK_DRIVER)
-                    targets(*(nxGames.collectMany { ["nxhost_$it".toString(), "nxlaunch_$it".toString()] } + ['nxadreno', 'hook_impl', 'main_hook'] + nxModLibs + (nxApp == 'peanuts' ? ['nximport', 'pntouch'] : [])))   // the importer library
+                    targets(*(!nxStandaloneGame.isEmpty() ? (nxGames.collectMany { ["nxhost_$it".toString(), "nxlaunch_$it".toString()] } + ['nxadreno', 'hook_impl', 'main_hook', 'pntouch']) : (nxGames.collectMany { ["nxhost_$it".toString(), "nxlaunch_$it".toString()] } + ['nxadreno', 'hook_impl', 'main_hook'] + nxModLibs + (nxApp == 'peanuts' ? ['nximport', 'pntouch'] : []))))   // the importer library
                 }
             }
         }
@@ -590,8 +590,10 @@ def nxDigest = tasks.register('nxDigestAssets', Sync) {
     from(new File(repo, 'packer')) { include 'log_rules.tsv', 'log_noise.tsv', 'errors.tsv' }
     into layout.buildDirectory.dir('generated/nxdigest/assets/digest')
 }
-android.sourceSets.main.assets.srcDir(layout.buildDirectory.dir('generated/nxdigest/assets'))
-tasks.named('preBuild') { dependsOn nxDigest }
+if (nxStandaloneGame.isEmpty()) {
+    android.sourceSets.main.assets.srcDir(layout.buildDirectory.dir('generated/nxdigest/assets'))
+    tasks.named('preBuild') { dependsOn nxDigest }
+}
 
 // The Advanced pages' table (AdvancedTable.java): peanuts-docs/reference/advanced_settings.tsv (and env_switches.tsv, for the developer rows' meanings), copied at every build into the APK's assets/advanced/ (packer/advanced_switches.py keeps it
 // in step with peanuts-docs/reference/env_switches.tsv)
@@ -600,8 +602,10 @@ def nxAdvanced = tasks.register('nxAdvancedAssets', Sync) {
     from(new File(repo, 'packer')) { include 'advanced_fix.tsv' }   // the fix finder's table (FixFinder.java, packer/advanced_fix.py)
     into layout.buildDirectory.dir('generated/nxadvanced/assets/advanced')
 }
-android.sourceSets.main.assets.srcDir(layout.buildDirectory.dir('generated/nxadvanced/assets'))
-tasks.named('preBuild') { dependsOn nxAdvanced }
+if (nxStandaloneGame.isEmpty()) {
+    android.sourceSets.main.assets.srcDir(layout.buildDirectory.dir('generated/nxadvanced/assets'))
+    tasks.named('preBuild') { dependsOn nxAdvanced }
+}
 
 // The shared-font stand-in (GameFonts.java, third_party/fonts): Noto Sans Regular, subset, with its licence, copied at every build into the APK's assets/fonts/
 def nxFontAssets = tasks.register('nxFontAssets', Sync) {
@@ -680,8 +684,10 @@ def nxRustAndroid = tasks.register('nxRustAndroid') {
         java.nio.file.Files.copy(new File(target, 'aarch64-linux-android/release/libpeanuts_pack.so').toPath(), so.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING)
     }
 }
-android.sourceSets.main.jniLibs.srcDir(nxRustOut.map { it.dir('jni') })
-tasks.named('preBuild') { dependsOn nxRustAndroid }
+if (nxStandaloneGame.isEmpty()) {
+    android.sourceSets.main.jniLibs.srcDir(nxRustOut.map { it.dir('jni') })
+    tasks.named('preBuild') { dependsOn nxRustAndroid }
+}
 
 // ./gradlew apk → out/nxnative-android.apk (-PnxApp=<suffix>: nxnative-android-<suffix>.apk; -PnxRelease=true: peanuts-native-<version>.apk)
 if (nxApp == 'peanuts') {
@@ -866,8 +872,10 @@ def modKits = tasks.register('nxModKitsAssets') {
         if (p.waitFor() != 0) throw new GradleException("mod kits: $said")
     }
 }
-android.sourceSets.main.assets.srcDir(modKitsAssets)
-tasks.named('preBuild') { dependsOn modKits }
+if (nxStandaloneGame.isEmpty()) {
+    android.sourceSets.main.assets.srcDir(modKitsAssets)
+    tasks.named('preBuild') { dependsOn modKits }
+}
 
 // -PnxGenericHost=true: each nxGames title's runtime profile (engine/peanuts/profile/gen_runtime_profile.py) and prewarm
 // seed, generated at build time (never compiled into libnxhost.so) into assets/profiles/<title ID>.profile.bin and .seed. dev.peanuts.build.GenericProfile copies

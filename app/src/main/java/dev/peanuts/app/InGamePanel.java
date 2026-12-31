@@ -81,8 +81,9 @@ public final class InGamePanel {
         List<GameMenu.Item> rows = new ArrayList<>();
         rows.add(new GameMenu.Item("play", "Back to the game", false, () -> menu.close(null)));
         rows.add(new GameMenu.Item("pause", "Pause the game", false, () -> menu.close(() -> { if (a instanceof GameActivity) ((GameActivity) a).pause(); })));
+        boolean standalone = !BuildConfig.NX_STANDALONE_GAME.isEmpty();
         // the game's companion over the game, on a device with one screen (dev.peanuts.companion.Companion.inMenu, #1013). The row says why when it cannot open
-        if (dev.peanuts.companion.Companion.inMenu(a)) {
+        if (!standalone && dev.peanuts.companion.Companion.inMenu(a)) {
             companionRow = new GameMenu.Item("display", "Companion", false, () -> {
                 String why = dev.peanuts.companion.Companion.notHere(a);
                 companionRow.value(why, "Did not load".equals(why));   // on the TV or still loading is no fault
@@ -94,21 +95,25 @@ public final class InGamePanel {
             rows.add(companionRow);
         }
         // Arrange screens, in every game: where its picture sits, and the companion while the two share the screen (dev.peanuts.companion.ArrangeScreens)
-        arrangeRow = new GameMenu.Item("panel", "Arrange screens", false, () -> {
-            String why = dev.peanuts.companion.CompanionBeside.notArrangeable(a);
-            arrangeRow.value(why, false);
-            if (why != null) return;
-            SidePanel open = one();
-            if (open != null) open.close();
-            menu.close(() -> dev.peanuts.companion.ArrangeScreens.open(a));
-        });
-        rows.add(arrangeRow);
+        if (!standalone) {
+            arrangeRow = new GameMenu.Item("panel", "Arrange screens", false, () -> {
+                String why = dev.peanuts.companion.CompanionBeside.notArrangeable(a);
+                arrangeRow.value(why, false);
+                if (why != null) return;
+                SidePanel open = one();
+                if (open != null) open.close();
+                menu.close(() -> dev.peanuts.companion.ArrangeScreens.open(a));
+            });
+            rows.add(arrangeRow);
+        }
         quickRow = new GameMenu.Item("panel", "Quick menu", true, () -> quick(a, true, padOpened));
         rows.add(quickRow);
         int qk = dev.peanuts.PeanutsPrefs.quickKey(a);
         if (qk != 0) quickRow.value(dev.peanuts.ui.QuickButton.name(qk), false);   // the player's own button for it
-        backupRow = new GameMenu.Item("save-up", "Back up the save", false, () -> backup(a));
-        rows.add(backupRow);
+        if (!standalone) {
+            backupRow = new GameMenu.Item("save-up", "Back up the save", false, () -> backup(a));
+            rows.add(backupRow);
+        }
         // The game's players as tabs, Settings' Button mapping under each controller's; a change applies when the game is back on screen. The menu closes
         // first, as for the other pages, and the return does not pause the game (GameActivity.controllersOpened). Not in a local room: the page over the game
         // would stop this device's game while the others play on
@@ -122,11 +127,13 @@ public final class InGamePanel {
             });
         });
         rows.add(controllersRow);
-        rows.add(new GameMenu.Item("log", "Share log", false, () -> {
-            SidePanel open = one();
-            if (open != null) open.close();
-            menu.close(() -> shareLog(a, id, name));
-        }));
+        if (!standalone) {
+            rows.add(new GameMenu.Item("log", "Share log", false, () -> {
+                SidePanel open = one();
+                if (open != null) open.close();
+                menu.close(() -> shareLog(a, id, name));
+            }));
+        }
         GameMenu.Item stop = new GameMenu.Item("stop", "Stop the game", false, () -> {
             Native.note("stopped by the user");
             ExitWatch.stopped();

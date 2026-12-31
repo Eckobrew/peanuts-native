@@ -144,6 +144,7 @@ public final class GamePage {
 
     /** MainActivity.onBackPressed (through SettingsPage.onBack): an area goes back to the tiles; true when it did */
     public static boolean onBack(Activity a) {
+        if (StandaloneHub.isStandalone()) return false;
         if (a != owner || pane == null || !pane.isAttachedToWindow() || area == null || facts == null) return false;
         if (GameAreas.AMIIBO.equals(area) && dev.peanuts.amiibo.AmiiboPage.back()) return true;   // an amiibo's page, or a search: back to the pictures
         cameFrom = area;
@@ -186,9 +187,32 @@ public final class GamePage {
         shaderView = null;
         shaderWords = null;
         newsView = null;
-        if (!f.titleId.equals(newsFor)) { newsFor = f.titleId; news = dev.peanuts.build.Kits.history(a, f.titleId); newsKit = dev.peanuts.build.Kits.version(a, f.titleId); }   // read once a game, not at every area
+        if (StandaloneHub.isStandalone()) {
+            news = java.util.Collections.emptyList();
+            newsKit = null;
+            newsFor = f.titleId;
+        } else if (!f.titleId.equals(newsFor)) { newsFor = f.titleId; news = dev.peanuts.build.Kits.history(a, f.titleId); newsKit = dev.peanuts.build.Kits.version(a, f.titleId); }   // read once a game, not at every area
         Got got = new Got(a, f);
         GamePage.got = got;
+        if (StandaloneHub.isStandalone()) {
+            shown.clear();
+            if (got.has(GameAreas.GRAPHICS)) shown.add(GameAreas.GRAPHICS);
+            area = GameAreas.GRAPHICS;
+            if (!GameAreas.MODS.equals(area)) dev.peanuts.mods.CheatsPage.leaveArea();
+            content.removeAllViews();
+            Pane p = new Pane(a);
+            p.setOrientation(LinearLayout.VERTICAL);
+            content.addView(p, PUi.fill());
+            pane = p;
+            paneLast = null;
+            play = null;
+            areaPage(a, p, got, f, GameAreas.GRAPHICS, false);
+            watchFocus(a);
+            entering = false;
+            explainRows(got);
+            dev.peanuts.ctl.Ctl.screen();
+            return;
+        }
         shown.clear();
         for (GameAreas.Area ar : GameAreas.ALL) if (got.has(ar.key)) shown.add(ar.key);
         if (area != null && !shown.contains(area)) area = null;

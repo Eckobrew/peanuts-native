@@ -72,21 +72,31 @@ public final class MainActivity extends Activity {
         bananas = new PeanutBackgroundView(this);
         bananas.stopWhenIdle();   // Home stops drawing while nobody uses it (dev.peanuts.ui.Ambient)
         frame.addView(bananas, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-        bananas.setOnPop(() -> {   // a popped banana: counted, a light tick, and Settings' counter if it shows
-            long n = Prefs.addBananaPopped(this);
-            bananas.performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK);
-            if (poppedText != null) poppedText.setText(poppedLine(n));
-        });
-        dev.peanuts.ui.BottomScreen.onPop(this, () -> { long n = Prefs.addBananaPopped(this); if (poppedText != null) poppedText.setText(poppedLine(n)); });   // a peanut popped on the bottom screen counts as these do (dev.peanuts.ui.BottomPanel; its own tick)
+        boolean standalone = dev.peanuts.ui.StandaloneHub.isStandalone();
+        if (!standalone) {
+            bananas.setOnPop(() -> {   // a popped banana: counted, a light tick, and Settings' counter if it shows
+                long n = Prefs.addBananaPopped(this);
+                bananas.performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK);
+                if (poppedText != null) poppedText.setText(poppedLine(n));
+            });
+            dev.peanuts.ui.BottomScreen.onPop(this, () -> { long n = Prefs.addBananaPopped(this); if (poppedText != null) poppedText.setText(poppedLine(n)); });   // a peanut popped on the bottom screen counts as these do (dev.peanuts.ui.BottomPanel; its own tick)
+        }
         setContentView(frame);
         PadFocus.watch(getWindow());   // a controller: the focus frame (PadFocus)
         build();
         if (!onHome()) dev.peanuts.ui.PagePlace.restore(saved, pageScroll());   // made again (a fold, dark mode, Android ended the process): the page where it was (dev.peanuts.ui.PagePlace)
-        if (saved == null) { setIntent(gated(getIntent())); fromIntent(getIntent()); if (!dev.peanuts.GameReturn.back(this, getIntent())) dev.peanuts.users.WhoPlaysActivity.appOpened(this, getIntent()); /* Home made anew by the app's icon while a game runs (GameReturn); else, opened by the icon, "Who's playing?" first with two users or more (dev.peanuts.users) */ }   // start() reads no_pause from getIntent() too
-        SiteUpload.kickIfWaiting(this);   // a report that waited through a restart goes now (peanuts-native.dev, off unless the build has it)
-        SiteReports.appOpened(this);   // My reports and the account's badges asked again, once a process (off unless the build has it)
+        if (saved == null) {
+            setIntent(gated(getIntent()));
+            fromIntent(getIntent());
+            if (!standalone && !dev.peanuts.GameReturn.back(this, getIntent())) dev.peanuts.users.WhoPlaysActivity.appOpened(this, getIntent()); /* Home made anew by the app's icon while a game runs (GameReturn); else, opened by the icon, "Who's playing?" first with two users or more (dev.peanuts.users) */
+            else if (standalone) dev.peanuts.GameReturn.back(this, getIntent());
+        }   // start() reads no_pause from getIntent() too
+        if (!standalone) {
+            SiteUpload.kickIfWaiting(this);   // a report that waited through a restart goes now (peanuts-native.dev, off unless the build has it)
+            SiteReports.appOpened(this);   // My reports and the account's badges asked again, once a process (off unless the build has it)
+        }
         GpuGl.probe(this, () -> { if (!isFinishing() && settingsGame != null) gameSettingsAgain(); });   // the GPU's name and, before any readiness check, the system driver's facts for the recommendations
-        Updater.onStart(this);   // the release app: a newer release on GitHub opens the update popup (once per process start: not on a resume or a rotation)
+        if (!standalone) Updater.onStart(this);   // the release app: a newer release on GitHub opens the update popup (once per process start: not on a resume or a rotation)
         dev.peanuts.ctl.Ctl.attach(this);   // control commands that waited for this screen run now (they come from dev.peanuts.ctl's own queue, never from this intent)
     }
 
@@ -106,7 +116,7 @@ public final class MainActivity extends Activity {
         build();
         if (settingsGame != null) scrollTo(y);
         if (place != null) place.restore(pageScroll());
-        if (resumed) { onResumeViews(); if (onHome()) Ondevice.resume(this); }
+        if (resumed) { onResumeViews(); if (onHome() && !dev.peanuts.ui.StandaloneHub.isStandalone()) Ondevice.resume(this); }
     }
 
     /** Home shows (not Settings, not a game's settings page) */
@@ -147,7 +157,7 @@ public final class MainActivity extends Activity {
         boolean backFromGame = !settings && settingsGame != null;
         settingsPage = settings;
         settingsGame = null;
-        if (settings) Ondevice.pause(this);   // its card is on Home only: no updates while Settings shows
+        if (settings && !dev.peanuts.ui.StandaloneHub.isStandalone()) Ondevice.pause(this);   // its card is on Home only: no updates while Settings shows
         if (backFromGame && libraryCover != null) dev.peanuts.ui.Library.restoreCover(this, libraryCover);
         build();
         if (backFromGame) {
@@ -155,7 +165,7 @@ public final class MainActivity extends Activity {
             libraryPlace = null;
             libraryCover = null;
         }
-        if (resumed) { onResumeViews(); if (!settings) Ondevice.resume(this); }
+        if (resumed) { onResumeViews(); if (!settings && !dev.peanuts.ui.StandaloneHub.isStandalone()) Ondevice.resume(this); }
     }
 
     /** A game's settings page (a tap on its tile, GameSettings): a full page in place of Home; Back returns to Home */
@@ -167,7 +177,7 @@ public final class MainActivity extends Activity {
         advancedOpen = false;
         settingsGame = g;
         settingsPage = false;
-        Ondevice.pause(this);
+        if (!dev.peanuts.ui.StandaloneHub.isStandalone()) Ondevice.pause(this);
         build();
         dev.peanuts.ui.Feel.page(pageRoot(), 0);   // the page enters (not when it is built again after a choice: gameSettingsAgain)
         if (resumed) onResumeViews();
@@ -256,7 +266,7 @@ public final class MainActivity extends Activity {
         else if (settingsPage) buildSettings(content);
         else if (dev.peanuts.ui.BuildsPage.lay(this, content)) { gameBox = null; overlayRow = null; }   // the Builds page in Home's place while it is open (dev.peanuts.ui.BuildsPage)
         else buildHome(content);
-        peanutTaps(frame);
+        if (!dev.peanuts.ui.StandaloneHub.isStandalone()) peanutTaps(frame);
         if (settingsGame != null || settingsPage || advancedOpen) frame.post(() -> {   // a controller (not touch mode): the focus starts on the page's selected tab, else its first row (Home: refresh puts it on the first tile)
             if (frame.isInTouchMode() || getCurrentFocus() != null && frame.hasFocus()) return;
             View v = PadFocus.first(PadFocus.focusables(frame));
@@ -358,14 +368,19 @@ public final class MainActivity extends Activity {
         gameBox = null;
         content.addView(Ui.header(this, Ui.back(this, v -> page(false)), "Settings", null));
 
-        dev.peanuts.ui.LibrarySettings.add(this, content);   // Settings › Library (folders, keys, fonts, rescan, the companions catalog)
-        // Updates first, so the version and the check are easy to find (Updater: the release app also checks at every fresh start)
-        Ui.add(content, Ui.section(this, "Updates"), 16);
-        LinearLayout upd = settingsCard(content);
-        updateRow = new Ui.Setting(this, "🔄", "Check for updates", v -> Updater.checkNow(this)).chevron(this);
-        upd.addView(updateRow.view);
-        upd.addView(new Ui.Setting(this, "📖", "Questions and answers", v -> openLink(WIKI_URL)).chevron(this)   // was "Player wiki" (WIKI_URL)
-                .value("Building, playing, updating and what to try when something fails (opens the browser)").view);
+        boolean standalone = dev.peanuts.ui.StandaloneHub.isStandalone();
+        updateRow = null;
+        timeRow = null;
+        if (!standalone) {
+            dev.peanuts.ui.LibrarySettings.add(this, content);   // Settings › Library (folders, keys, fonts, rescan, the companions catalog)
+            // Updates first, so the version and the check are easy to find (Updater: the release app also checks at every fresh start)
+            Ui.add(content, Ui.section(this, "Updates"), 16);
+            LinearLayout upd = settingsCard(content);
+            updateRow = new Ui.Setting(this, "🔄", "Check for updates", v -> Updater.checkNow(this)).chevron(this);
+            upd.addView(updateRow.view);
+            upd.addView(new Ui.Setting(this, "📖", "Questions and answers", v -> openLink(WIKI_URL)).chevron(this)   // was "Player wiki" (WIKI_URL)
+                    .value("Building, playing, updating and what to try when something fails (opens the browser)").view);
+        }
 
         Ui.add(content, Ui.section(this, "Display"), Ui.SECTION_GAP);
         LinearLayout play = settingsCard(content);
@@ -390,8 +405,10 @@ public final class MainActivity extends Activity {
                 .setNegativeButton("Cancel", null).show());
         rot.value(rotationLabel(Prefs.rotation(this)));
         play.addView(rot.view);
-        play.addView(new Ui.Setting(this, "", "Arrange screens", v -> TouchEditor.arrange(this)).chevron(this)
-                .value("Where the game sits on this screen").view);
+        if (!standalone) {
+            play.addView(new Ui.Setting(this, "", "Arrange screens", v -> TouchEditor.arrange(this)).chevron(this)
+                    .value("Where the game sits on this screen").view);
+        }
         // How a controller opens the in-game panel (PadPanel); the panel opens by touch with a swipe in from the right edge or Back
         Ui.Setting padPanel = new Ui.Setting(this, "🎛️", "Controller: in-game panel", null).chevron(this);
         padPanel.view.setOnClickListener(v -> new dev.peanuts.ui.Sheet(this).setTitle("Open the in-game panel with a controller")
@@ -422,7 +439,7 @@ public final class MainActivity extends Activity {
                 .setNegativeButton("Cancel", null).show());
         crt.value(CrtFilter.label(CrtFilter.mode(this)));
         perf.addView(crt.view);
-        if (dev.peanuts.companion.CompanionCrt.supported())   // the CRT filter on the companion's page too (dev.peanuts.companion.CompanionCrt; Android 13 and later)
+        if (!standalone && dev.peanuts.companion.CompanionCrt.supported())   // the CRT filter on the companion's page too (dev.peanuts.companion.CompanionCrt; Android 13 and later)
             perf.addView(new Ui.Setting(this, "🖥️", "CRT filter on the bottom screen", null).toggle(this, CrtFilter.bottom(this), (b, on) -> CrtFilter.bottom(this, on))
                     .value("The same look on a game's companion screen").view);
         drsRow = new Ui.Setting(this, "📐", "Dynamic resolution", v -> DrsSlider.dialog(this, "", Prefs.drs(this), null, true, w -> Prefs.drsDefault(this, w),
@@ -449,89 +466,91 @@ public final class MainActivity extends Activity {
         LinearLayout sys = settingsCard(content);
         gpuRow = new Ui.Setting(this, "🎮", "GPU driver", v -> dev.peanuts.ui.DriverActivity.open(this)).chevron(this);   // the GPU driver page (dev.peanuts.ui.DriverActivity) in place of GpuDriver.dialog
         sys.addView(gpuRow.view);
-        timeRow = new Ui.Setting(this, "🕒", "Time of day", v -> TimeOfDay.dialog(this, this::refreshSettings)).chevron(this);   // the clock the next start gives the game (Prefs.timeOverride → DM_TIME)
-        sys.addView(timeRow.view);
-        Ui.Setting usersRow = new Ui.Setting(this, "👤", "Users", null).chevron(this);   // the console's users and the one games start with (UsersUi.java)
-        usersRow.view.setOnClickListener(v -> UsersUi.dialog(this, () -> usersRow.value(UsersUi.summary(this))));
-        usersRow.value(UsersUi.summary(this));
-        sys.addView(usersRow.view);
-        // global console language row in Settings > System
-        Ui.Setting langRow = new Ui.Setting(this, "🌐", "Console language", null).chevron(this);
-        langRow.view.setOnClickListener(v -> {
-            String[] labels = new String[GameLanguage.CODES.length + 1];
-            labels[0] = GameLanguage.label(null, GameSettings.phoneTag());
-            System.arraycopy(GameLanguage.NAMES, 0, labels, 1, GameLanguage.NAMES.length);
-            String cur = Prefs.consoleLang(this);
-            int checked = cur == null ? 0 : 1 + Math.max(0, java.util.Arrays.asList(GameLanguage.CODES).indexOf(cur));
-            new dev.peanuts.ui.Sheet(this).setTitle("Console language")
-                    .setSingleChoiceItems(labels, checked, (x, w) -> {
-                        String picked = w == 0 ? null : GameLanguage.CODES[w - 1];
-                        Prefs.consoleLang(this, picked);
-                        langRow.value(GameLanguage.label(picked, GameSettings.phoneTag()));
-                        x.dismiss();
-                    }).setNegativeButton("Cancel", null).show();
-        });
-        langRow.value(GameLanguage.label(Prefs.consoleLang(this), GameSettings.phoneTag()));
-        sys.addView(langRow.view);
-        Ui.Setting advRow = new Ui.Setting(this, "🛠️", "Advanced", null).chevron(this);   // every switch the host offers, by area, with search (AdvancedPage.java)
-        advRow.view.setOnClickListener(v -> AdvancedPage.show(this, null, null, () -> advRow.value(AdvancedSettings.count(this, null) == 0 ? "Search every switch; each starts at Auto" : AdvancedSettings.count(this, null) + " set")));
-        advRow.value(AdvancedSettings.count(this, null) == 0 ? "Search every switch; each starts at Auto" : AdvancedSettings.count(this, null) + " set");
-        sys.addView(advRow.view);
-        sys.addView(new Ui.Setting(this, "📁", "Folders", v -> Folders.dialog(this)).value("Game, pack and save folders").chevron(this).view);
-        sys.addView(new Ui.Setting(this, "🧹", "Storage", v -> StorageUi.dialog(this)).value("Remove leftovers and old files; never saves").chevron(this).view);   // (StorageUi.java)
-        // some phones stop or slow a background job once the screen is off (GitHub discussion 58): Home keeps the screen on while preparing (Ondevice), the service its wake lock
-        sys.addView(new Ui.Setting(this, "🔆", "Keep the screen on while preparing", null).toggle(this, Prefs.keepScreenPreparing(this), (b, on) -> Prefs.keepScreenPreparing(this, on))
-                .value("While Home shows a game being prepared").view);   // the game, pack and save folders, kept across updates (Folders.java)
-
-        Ui.add(content, Ui.section(this, "Help"), Ui.SECTION_GAP);
-        LinearLayout help = settingsCard(content);
-        help.addView(new Ui.Setting(this, "📋", "Readiness check", v -> startActivityForResult(new Intent(this, ReadinessActivity.class), ReadinessActivity.REQUEST))
-                .value("Can this phone run your games?").chevron(this).view);   // (ReadinessActivity.java)
-        help.addView(new Ui.Setting(this, "🧪", "Graphics self-test", v -> startActivity(new Intent(this, SelftestActivity.class))).value("Needs no game").chevron(this).view);
-        help.addView(new Ui.Setting(this, "📨", "Share log", v -> dev.peanuts.ui.BuildLogUi.shareLog(this, this::shareLog)).value("The newest log").chevron(this).view);   // the newest build instead, when a build log changed after the newest run (Share build log)
-        if (SiteLink.on()) {   // the peanuts-native.dev link and reports (BuildConfig.NX_SITE_LINK, SiteLink): the default user's link, and Send log for it
-            String uid = dev.peanuts.users.UsersPort.defaultUid(this);
-            Ui.Setting site = new Ui.Setting(this, "🔗", "peanuts-native.dev", null).chevron(this);
-            Runnable shown = () -> site.value(SiteLink.rowText(this, uid) + SiteLink.badgeLine(this, uid));
-            site.view.setOnClickListener(v -> SiteLink.tap(this, uid, shown));
-            shown.run();
-            help.addView(site.view);
-            help.addView(new Ui.Setting(this, "📋", "My reports", v -> SiteReports.show(this, uid)).value("Your reports, their replies and fixes to try").chevron(this).view);
-            help.addView(new Ui.Setting(this, "🔔", "Report updates", null).toggle(this, SiteReports.daily(this), (b, on) -> SiteReports.daily(this, on))
-                    .says("A daily check: a notice when a report gets a reply, a review or a fix", "Off").view);
-            help.addView(new Ui.Setting(this, "📤", "Send log", v -> sendLog(uid)).value("A report with the newest log, to peanuts-native.dev").chevron(this).view);
-        }
-        help.addView(new Ui.Setting(this, "🧰", "Tester settings", null).toggle(this, Prefs.testerRows(this), (b, on) -> Prefs.testerRows(this, on))
-                .says("Showing the rows made for testing: Advanced resolution, Upscaler and Dynamic resolution", "Hidden: a game with Resolution choices shows just those").view);   // (Prefs.simpleRes)
-        if (BuildConfig.NX_RELEASE) {   // a test build always takes adb's commands (Prefs.adbControl); the Peanuts release has the switch too
-            Ui.Setting adb = new Ui.Setting(this, "🛠", "ADB control (debug)", null)
-                    .value("Lets adb commands add games, start Prepare and install GPU drivers. Off: only you, in the app");
-            adb.toggle(this, Prefs.adbControl(this), (b, on) -> {
-                if (on == Prefs.adbControl(this)) return;   // the switch set back to what is stored (below): nothing to do
-                if (!on) { Prefs.adbControl(this, false); return; }
-                b.setChecked(false);   // stays off until confirmed
-                Ui.confirmDanger(this, "Turn ADB control on?", "While it is on, adb, and any other app on this phone, can add games, start Prepare and install or pick a GPU "
-                        + "driver through Peanuts Native's launcher, without asking you. A GPU driver is code that runs inside the game. Turn it on only while you use adb, then off again.",   // rebrand
-                        "Turn on", () -> { Prefs.adbControl(this, true); b.setChecked(true); });
+        if (!standalone) {
+            timeRow = new Ui.Setting(this, "🕒", "Time of day", v -> TimeOfDay.dialog(this, this::refreshSettings)).chevron(this);   // the clock the next start gives the game (Prefs.timeOverride → DM_TIME)
+            sys.addView(timeRow.view);
+            Ui.Setting usersRow = new Ui.Setting(this, "👤", "Users", null).chevron(this);   // the console's users and the one games start with (UsersUi.java)
+            usersRow.view.setOnClickListener(v -> UsersUi.dialog(this, () -> usersRow.value(UsersUi.summary(this))));
+            usersRow.value(UsersUi.summary(this));
+            sys.addView(usersRow.view);
+            // global console language row in Settings > System
+            Ui.Setting langRow = new Ui.Setting(this, "🌐", "Console language", null).chevron(this);
+            langRow.view.setOnClickListener(v -> {
+                String[] labels = new String[GameLanguage.CODES.length + 1];
+                labels[0] = GameLanguage.label(null, GameSettings.phoneTag());
+                System.arraycopy(GameLanguage.NAMES, 0, labels, 1, GameLanguage.NAMES.length);
+                String cur = Prefs.consoleLang(this);
+                int checked = cur == null ? 0 : 1 + Math.max(0, java.util.Arrays.asList(GameLanguage.CODES).indexOf(cur));
+                new dev.peanuts.ui.Sheet(this).setTitle("Console language")
+                        .setSingleChoiceItems(labels, checked, (x, w) -> {
+                            String picked = w == 0 ? null : GameLanguage.CODES[w - 1];
+                            Prefs.consoleLang(this, picked);
+                            langRow.value(GameLanguage.label(picked, GameSettings.phoneTag()));
+                            x.dismiss();
+                        }).setNegativeButton("Cancel", null).show();
             });
-            help.addView(adb.view);
-        }
+            langRow.value(GameLanguage.label(Prefs.consoleLang(this), GameSettings.phoneTag()));
+            sys.addView(langRow.view);
+            Ui.Setting advRow = new Ui.Setting(this, "🛠️", "Advanced", null).chevron(this);   // every switch the host offers, by area, with search (AdvancedPage.java)
+            advRow.view.setOnClickListener(v -> AdvancedPage.show(this, null, null, () -> advRow.value(AdvancedSettings.count(this, null) == 0 ? "Search every switch; each starts at Auto" : AdvancedSettings.count(this, null) + " set")));
+            advRow.value(AdvancedSettings.count(this, null) == 0 ? "Search every switch; each starts at Auto" : AdvancedSettings.count(this, null) + " set");
+            sys.addView(advRow.view);
+            sys.addView(new Ui.Setting(this, "📁", "Folders", v -> Folders.dialog(this)).value("Game, pack and save folders").chevron(this).view);
+            sys.addView(new Ui.Setting(this, "🧹", "Storage", v -> StorageUi.dialog(this)).value("Remove leftovers and old files; never saves").chevron(this).view);   // (StorageUi.java)
+            // some phones stop or slow a background job once the screen is off (GitHub discussion 58): Home keeps the screen on while preparing (Ondevice), the service its wake lock
+            sys.addView(new Ui.Setting(this, "🔆", "Keep the screen on while preparing", null).toggle(this, Prefs.keepScreenPreparing(this), (b, on) -> Prefs.keepScreenPreparing(this, on))
+                    .value("While Home shows a game being prepared").view);   // the game, pack and save folders, kept across updates (Folders.java)
 
-        Ui.add(content, Ui.section(this, "About"), Ui.SECTION_GAP);
-        LinearLayout about = Ui.add(content, Ui.card(this), 8);
-        TextView tag = Ui.chip(this, dev.peanuts.update.Shown.version(Prefs.buildTag(this)));   // which build this is (also the first line of every log)
-        tag.setTextIsSelectable(true);
-        about.addView(tag, Ui.wrap());
-        poppedText = Ui.small(this, poppedLine(Prefs.peanutsPopped(this)));   // the background's bananas pop when tapped (PeanutBackgroundView)
-        Ui.add(about, poppedText, 10);
-        StringBuilder ids = new StringBuilder();   // the games this build includes, so a player can tell whether it has theirs (Profile.missing points here)
-        for (Profile p : Profile.all()) ids.append("\n· ").append(p.name).append(" (").append(p.titleId).append(")");
-        String basedOn = !BuildConfig.NX_PEANUTS_ID.isEmpty()   // the fork credits Banana Native and its maker first (a Peanuts build, whatever its -PnxAppId)
-                ? "Peanuts Native is a fork of Banana Native by moceure (GPL-3.0), which is based on nxnative by seedds. Companions run on the Eden Duo runtime. LSFG from Eden (GPL-3.0). ZeroFG by hy300leosquizz and the ZeroFG contributors (Apache-2.0)."
-                : "Based on nxnative by seedds. LSFG from Eden (GPL-3.0). ZeroFG by hy300leosquizz and the ZeroFG contributors (Apache-2.0).";
-        TextView t = Ui.small(this, "Games in this app:" + ids + "\n\n" + basedOn + (BuildConfig.NX_LSFG ? "" : " Built without LSFG.") + (BuildConfig.NX_ZEROFG ? "" : " Built without ZeroFG."));   // basedOn above
-        t.setTextIsSelectable(true);
-        Ui.add(about, t, 10);
+            Ui.add(content, Ui.section(this, "Help"), Ui.SECTION_GAP);
+            LinearLayout help = settingsCard(content);
+            help.addView(new Ui.Setting(this, "📋", "Readiness check", v -> startActivityForResult(new Intent(this, ReadinessActivity.class), ReadinessActivity.REQUEST))
+                    .value("Can this phone run your games?").chevron(this).view);   // (ReadinessActivity.java)
+            help.addView(new Ui.Setting(this, "🧪", "Graphics self-test", v -> startActivity(new Intent(this, SelftestActivity.class))).value("Needs no game").chevron(this).view);
+            help.addView(new Ui.Setting(this, "📨", "Share log", v -> dev.peanuts.ui.BuildLogUi.shareLog(this, this::shareLog)).value("The newest log").chevron(this).view);   // the newest build instead, when a build log changed after the newest run (Share build log)
+            if (SiteLink.on()) {   // the peanuts-native.dev link and reports (BuildConfig.NX_SITE_LINK, SiteLink): the default user's link, and Send log for it
+                String uid = dev.peanuts.users.UsersPort.defaultUid(this);
+                Ui.Setting site = new Ui.Setting(this, "🔗", "peanuts-native.dev", null).chevron(this);
+                Runnable shown = () -> site.value(SiteLink.rowText(this, uid) + SiteLink.badgeLine(this, uid));
+                site.view.setOnClickListener(v -> SiteLink.tap(this, uid, shown));
+                shown.run();
+                help.addView(site.view);
+                help.addView(new Ui.Setting(this, "📋", "My reports", v -> SiteReports.show(this, uid)).value("Your reports, their replies and fixes to try").chevron(this).view);
+                help.addView(new Ui.Setting(this, "🔔", "Report updates", null).toggle(this, SiteReports.daily(this), (b, on) -> SiteReports.daily(this, on))
+                        .says("A daily check: a notice when a report gets a reply, a review or a fix", "Off").view);
+                help.addView(new Ui.Setting(this, "📤", "Send log", v -> sendLog(uid)).value("A report with the newest log, to peanuts-native.dev").chevron(this).view);
+            }
+            help.addView(new Ui.Setting(this, "🧰", "Tester settings", null).toggle(this, Prefs.testerRows(this), (b, on) -> Prefs.testerRows(this, on))
+                    .says("Showing the rows made for testing: Advanced resolution, Upscaler and Dynamic resolution", "Hidden: a game with Resolution choices shows just those").view);   // (Prefs.simpleRes)
+            if (BuildConfig.NX_RELEASE) {   // a test build always takes adb's commands (Prefs.adbControl); the Peanuts release has the switch too
+                Ui.Setting adb = new Ui.Setting(this, "🛠", "ADB control (debug)", null)
+                        .value("Lets adb commands add games, start Prepare and install GPU drivers. Off: only you, in the app");
+                adb.toggle(this, Prefs.adbControl(this), (b, on) -> {
+                    if (on == Prefs.adbControl(this)) return;   // the switch set back to what is stored (below): nothing to do
+                    if (!on) { Prefs.adbControl(this, false); return; }
+                    b.setChecked(false);   // stays off until confirmed
+                    Ui.confirmDanger(this, "Turn ADB control on?", "While it is on, adb, and any other app on this phone, can add games, start Prepare and install or pick a GPU "
+                            + "driver through Peanuts Native's launcher, without asking you. A GPU driver is code that runs inside the game. Turn it on only while you use adb, then off again.",   // rebrand
+                            "Turn on", () -> { Prefs.adbControl(this, true); b.setChecked(true); });
+                });
+                help.addView(adb.view);
+            }
+
+            Ui.add(content, Ui.section(this, "About"), Ui.SECTION_GAP);
+            LinearLayout about = Ui.add(content, Ui.card(this), 8);
+            TextView tag = Ui.chip(this, dev.peanuts.update.Shown.version(Prefs.buildTag(this)));   // which build this is (also the first line of every log)
+            tag.setTextIsSelectable(true);
+            about.addView(tag, Ui.wrap());
+            poppedText = Ui.small(this, poppedLine(Prefs.peanutsPopped(this)));   // the background's bananas pop when tapped (PeanutBackgroundView)
+            Ui.add(about, poppedText, 10);
+            StringBuilder ids = new StringBuilder();   // the games this build includes, so a player can tell whether it has theirs (Profile.missing points here)
+            for (Profile p : Profile.all()) ids.append("\n· ").append(p.name).append(" (").append(p.titleId).append(")");
+            String basedOn = !BuildConfig.NX_PEANUTS_ID.isEmpty()   // the fork credits Banana Native and its maker first (a Peanuts build, whatever its -PnxAppId)
+                    ? "Peanuts Native is a fork of Banana Native by moceure (GPL-3.0), which is based on nxnative by seedds. Companions run on the Eden Duo runtime. LSFG from Eden (GPL-3.0). ZeroFG by hy300leosquizz and the ZeroFG contributors (Apache-2.0)."
+                    : "Based on nxnative by seedds. LSFG from Eden (GPL-3.0). ZeroFG by hy300leosquizz and the ZeroFG contributors (Apache-2.0).";
+            TextView t = Ui.small(this, "Games in this app:" + ids + "\n\n" + basedOn + (BuildConfig.NX_LSFG ? "" : " Built without LSFG.") + (BuildConfig.NX_ZEROFG ? "" : " Built without ZeroFG."));   // basedOn above
+            t.setTextIsSelectable(true);
+            Ui.add(about, t, 10);
+        }
         refreshSettings();
         dev.peanuts.ui.SettingsPage.lay(this, content);   // these rows in ten sections, one shown: a sidebar of them on a wide window, a drawer on a phone (dev.peanuts.ui.SettingsPage)
     }
@@ -542,7 +561,7 @@ public final class MainActivity extends Activity {
     /** The settings rows' current values (after a dialog, on resume) */
     private void refreshSettings() {
         if (overlayRow == null) return;
-        updateRow.value(BuildConfig.NX_STANDALONE_GAME.isEmpty()
+        if (updateRow != null) updateRow.value(BuildConfig.NX_STANDALONE_GAME.isEmpty()
                 ? "Peanuts Native " + Updater.version(this) + (Updater.available(this) ? "" : " · release app only")
                 : getString(R.string.app_name) + " " + BuildConfig.VERSION_NAME + " · standalone build");   // PEANUTS: rebrand
         boolean ov = Prefs.overlay(this);
@@ -559,7 +578,7 @@ public final class MainActivity extends Activity {
         fgOptionsRow.view.setVisibility(BuildConfig.NX_LSFG && Lsfg.on(this) ? View.VISIBLE : View.GONE);   // as FSR sharpness under the Upscaler: only while a generator is chosen
         GpuDriver.Info d = GpuDriver.selected(this);
         gpuRow.value(d == null ? "System" : d.label());
-        timeRow.value(TimeOfDay.label(this));
+        if (timeRow != null) timeRow.value(TimeOfDay.label(this));
     }
 
     @Override public void onWindowFocusChanged(boolean focus) {
@@ -634,9 +653,11 @@ public final class MainActivity extends Activity {
         if (gameBox != null && Game.load(this).size() != games.size()) refresh();   // a card FrontendLaunch added while Home was in the background
         if (dev.peanuts.ui.StandaloneHub.isStandalone()) { dev.peanuts.ui.StandaloneHub.onResume(this); if (onHome()) build(); }
         onResumeViews();
-        Ondevice.resume(this);
-        Updater.resume(this);   // back from "Install unknown apps" with an update download waiting
-        dev.peanuts.ui.LibrarySettings.resume(this);   // back from Android's All files access page: a firmware folder picked before the access is read now (GitHub issue #42)
+        if (!dev.peanuts.ui.StandaloneHub.isStandalone()) {
+            Ondevice.resume(this);
+            Updater.resume(this);   // back from "Install unknown apps" with an update download waiting
+            dev.peanuts.ui.LibrarySettings.resume(this);   // back from Android's All files access page: a firmware folder picked before the access is read now (GitHub issue #42)
+        }
         ExitWatch.resume(this);
         dev.peanuts.play.PlayMode.renew(this);   // the Nextendo game token renewed in the background, so the next Play reads a fresh one
         updateTick();   // a game that ended unexpectedly: "The game stopped unexpectedly", once (and every 2 s while a game runs and Home shows)

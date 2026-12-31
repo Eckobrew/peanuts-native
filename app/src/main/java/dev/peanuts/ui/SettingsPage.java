@@ -96,9 +96,24 @@ public final class SettingsPage {
         }
         content.removeAllViews();
         pages.clear();
-        for (SettingsSections.Section s : SettingsSections.ALL)
+        boolean standalone = StandaloneHub.isStandalone();
+        if (standalone) {
+            wide = false;
+            atHub = false;
+            direct = true;
+            if (!"controls".equals(current) && !"graphics".equals(current)) current = "controls";
+        }
+        for (SettingsSections.Section s : SettingsSections.ALL) {
+            if (standalone && !"controls".equals(s.key) && !"graphics".equals(s.key)) continue;
             pages.put(s.key, column(a, s, placed.getOrDefault(s.key, new HashMap<>()), loose.getOrDefault(s.key, new ArrayList<>())));
+        }
         entries.clear();
+        if (standalone) {
+            hubPage = null;
+            show(current, false);
+            bottom(a, content);
+            return;
+        }
         if (wide) sidebar(a, content);
         if (SettingsSections.section(current) == null) current = "library";
         hubPage = wide ? null : hub(a);
@@ -168,6 +183,7 @@ public final class SettingsPage {
      * With the sidebar, and from the sections, false: Back goes on as it did (Advanced closes, Settings goes back to Home)
      */
     public static boolean onBack(Activity a) {
+        if (StandaloneHub.isStandalone()) return false;
         if (SetupPage.onBack(a)) return true;   // the first-run setup on Home: the step before
         if (dev.peanuts.mods.CheatsPage.onBack(a)) return true;   // a game's Mods & Cheats: back to the game's page
         if (GamePage.onBack(a)) return true;   // a game's page in areas: an area back to its tiles
@@ -668,16 +684,17 @@ public final class SettingsPage {
     private static View top(Activity a, SettingsSections.Section s) {
         LinearLayout h = PUi.row(a);
         h.setMinimumHeight(PUi.dp(a, wide ? 48 : 56));   // wide: level with the sidebar's Back and "Settings"
-        if (!wide) h.addView(PUi.back(a, v -> { if (direct && !tablet) back(a); else toHub(); }));
+        boolean standalone = StandaloneHub.isStandalone();
+        if (!wide) h.addView(PUi.back(a, v -> { if (standalone || (direct && !tablet)) back(a); else toHub(); }));
         LinearLayout t = new LinearLayout(a);
         t.setOrientation(LinearLayout.VERTICAL);
         t.setPadding(PUi.dp(a, wide ? 4 : 14), 0, PUi.dp(a, 8), 0);
         TextView title = wide ? PUi.heading(a, s.label) : PUi.text(a, s.label, 22, R.color.pn_text, 800);
         title.setAccessibilityHeading(true);
         t.addView(title);
-        t.addView(wide ? line(a, s.line, 13) : line(a, "Settings", 12));
+        t.addView(wide ? line(a, s.line, 13) : line(a, standalone ? a.getString(R.string.app_name) : "Settings", 12));
         h.addView(t, PUi.weight());
-        h.addView(iconButton(a, "search", R.drawable.ic_search, "Search settings", v -> openSearch(a)));
+        if (!standalone) h.addView(iconButton(a, "search", R.drawable.ic_search, "Search settings", v -> openSearch(a)));
         return h;
     }
 

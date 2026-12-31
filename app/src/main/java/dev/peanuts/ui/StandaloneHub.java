@@ -45,13 +45,11 @@ public final class StandaloneHub {
 
     public static final int REQ_PICK_OBB = 94;
     private static final String GAME_TITLE = "Pokémon Legends: Z-A";
-    private static final String[] EXTERNAL_ROOTS = {"/sdcard/Pokemon Legends Z-A", "/sdcard/Peanut Roms"};
 
     private static AtomicBoolean activeCancel;
     private static String activePhase = "", activePath = "", lastError;
     private static long activeDone, activeTotal, activeBps;
     private static int activeFilesDone, activeFilesTotal;
-    private static boolean externalScanned;
 
     public static boolean isStandalone() {
         return !BuildConfig.NX_STANDALONE_GAME.isEmpty();
@@ -72,40 +70,17 @@ public final class StandaloneHub {
 
     public static void build(Activity a, LinearLayout content) {
         String tid = BuildConfig.NX_STANDALONE_GAME;
-        if (!externalScanned && !ObbInstaller.isInstalled(a) && Environment.isExternalStorageManager()) {
-            externalScanned = true;
-            scanExternal(a, tid);
-        }
         if (ObbInstaller.isInstalled(a) && !StandaloneBridge.hasGame(a, tid)) {
             ObbInstaller.finalizeInstall(a, GAME_TITLE);
         }
 
-        // Top Header
-        LinearLayout trailing = new LinearLayout(a);
-        trailing.setOrientation(LinearLayout.HORIZONTAL);
-        trailing.setGravity(Gravity.CENTER_VERTICAL);
-        ImageView themeBtn = PUi.iconButton(a, R.drawable.ic_settings, "Theme", PUi.Kind.TONAL, v -> ThemePage.open(a));
-        themeBtn.setImageDrawable(Icons.get(a, "contrast", Icons.Ink.NORMAL));
-        themeBtn.setContentDescription("Theme and look");
-        trailing.addView(themeBtn);
-        LinearLayout.LayoutParams sLp = new LinearLayout.LayoutParams(PUi.dp(a, 44), PUi.dp(a, 44));
-        sLp.setMarginStart(PUi.dp(a, 8));
-        ImageView settingsBtn = PUi.iconButton(a, R.drawable.ic_settings, "All settings", PUi.Kind.TONAL, v -> StandaloneBridge.openSettings(a, "graphics"));
-        trailing.addView(settingsBtn, sLp);
-
-        String subtitle = "Standalone · v" + BuildConfig.VERSION_NAME + " · " + tid;
-        content.addView(PUi.header(a, Themes.badge(a, 44), GAME_TITLE, subtitle, trailing));
+        content.addView(PUi.header(a, Themes.badge(a, 44), GAME_TITLE, "v" + BuildConfig.VERSION_NAME, null));
 
         // Hero Game Card
         PUi.add(content, heroCard(a, tid), 16);
 
-        // Quick-Access Control Deck (always available even before OBB installation)
-        PUi.add(content, PUi.section(a, "Configuration"), 22);
-        PUi.add(content, controlDeck(a, tid), 10);
-
-        // Storage & OBB Tools Footer Card
-        PUi.add(content, PUi.section(a, "OBB & Data"), 22);
-        PUi.add(content, obbCard(a, tid), 10);
+        // Essential Controls Only
+        PUi.add(content, controlDeck(a, tid), 18);
     }
 
     private static View heroCard(Activity a, String tid) {
@@ -245,95 +220,20 @@ public final class StandaloneHub {
 
         String driverNow = StandaloneBridge.activeDriverLabel(a, tid);
         String gfxNow = StandaloneBridge.graphicsSummary(a, tid);
-        String fwNow = PeanutsPrefs.hasFonts(a) ? "Firmware fonts installed" : "Optional: import Switch firmware fonts";
 
         View[] cards = {
                 actionTile(a, "driver", "Custom GPU Driver", driverNow + "\nPick Turnip / Mesa Vulkan .zip or download builds.",
                         v -> DriverActivity.openForGame(a, tid, GAME_TITLE)),
                 actionTile(a, "resolution", "Graphics Settings", gfxNow + "\nResolution, FPS cap, upscaler, frame gen & Vulkan tweaks.",
                         v -> StandaloneBridge.openGraphics(a, tid)),
-                actionTile(a, "controller", "Controls & Touch", "Auto on-screen overlay when no external gamepad is detected; map controllers & gyro.",
+                actionTile(a, "controller", "Controls", "Auto on-screen overlay when no external gamepad is detected; map controllers & gyro.",
                         v -> StandaloneBridge.openSettings(a, "controls")),
-                actionTile(a, "folder-saves", "Saves & Firmware", fwNow + "\nBack up or import saves and system fonts.",
-                        v -> StandaloneBridge.openSaves(a, tid)),
-                actionTile(a, "contrast", "Theme: " + Themes.name(Themes.current(a)), "Lumiose Z-A blueprint, Glass panels & custom colors.",
-                        v -> ThemePage.open(a)),
-                actionTile(a, "settings", "All Settings", "Display, audio, screen rotation, logs & readiness check.",
-                        v -> StandaloneBridge.openSettings(a, "graphics")),
         };
 
-        int cols = wide ? 2 : 1;
-        for (int i = 0; i < cards.length; i += cols) {
-            LinearLayout row = PUi.row(a);
-            row.setBaselineAligned(false);
-            PUi.add(deck, row, i == 0 ? 0 : 10);
-            for (int k = 0; k < cols; k++) {
-                LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f);
-                if (k > 0) lp.setMarginStart(PUi.dp(a, 10));
-                if (i + k < cards.length) row.addView(cards[i + k], lp);
-                else row.addView(new android.widget.Space(a), lp);
-            }
+        for (int i = 0; i < cards.length; i++) {
+            PUi.add(deck, cards[i], i == 0 ? 0 : 10);
         }
         return deck;
-    }
-
-    private static View obbCard(Activity a, String tid) {
-        LinearLayout card = PUi.listCard(a);
-        File obbDir = ObbInstaller.obbDir(a);
-        File obbFile = ObbInstaller.findObb(a);
-        long free = ObbInstaller.freeBytes(a);
-        String extPath = StandaloneBridge.registeredGamePath(a, tid);
-
-        PUi.Setting status = new PUi.Setting(a, "", "Storage & OBB Status", null)
-                .value("Free space: " + ObbInstaller.gib(free) + " GiB"
-                        + (ObbInstaller.isInstalled(a) ? " · Installed in app storage (no All files access needed)"
-                        : extPath != null ? " · Using external folder: " + extPath
-                        : obbFile != null ? " · Found " + obbFile.getName() + " (" + ObbInstaller.gib(obbFile.length()) + " GiB)"
-                        : " · Expected: " + obbDir.getPath() + "/" + ObbInstaller.expectedObbName(a)));
-        status.view.setClickable(false);
-        status.view.setFocusable(false);
-        Icons.tile((TextView) status.view.getChildAt(0), "storage");
-        card.addView(status.view);
-
-        PUi.Setting pick = new PUi.Setting(a, "", "Install from .obb file", v -> pickObb(a))
-                .value("Select a built main.*.obb archive from Downloads or storage").chevron(a);
-        Icons.tile((TextView) pick.view.getChildAt(0), "pack_in");
-        card.addView(pick.view);
-
-        PUi.Setting ext = new PUi.Setting(a, "", "Use external folder (optional)", v -> {
-            if (!Environment.isExternalStorageManager()) {
-                StandaloneBridge.openAccessSettings(a);
-                Toasts.makeText(a, "Grant All files access to scan /sdcard/Pokemon Legends Z-A.", Toast.LENGTH_LONG).show();
-            } else {
-                rescan(a, tid);
-            }
-        }).value(Environment.isExternalStorageManager()
-                ? "Scan /sdcard/Pokemon Legends Z-A & /sdcard/Peanut Roms"
-                : "Requires All files access (not needed for OBB mode)").chevron(a);
-        Icons.tile((TextView) ext.view.getChildAt(0), "folder-games");
-        card.addView(ext.view);
-
-        if (ObbInstaller.isInstalled(a) && obbFile != null) {
-            PUi.Setting clean = new PUi.Setting(a, "", "Delete installer .obb", v -> {
-                if (ObbInstaller.deleteObb(a)) {
-                    Toasts.makeText(a, "Deleted " + obbFile.getName() + ". Game data and saves were kept.", Toast.LENGTH_LONG).show();
-                    rebuild(a);
-                } else {
-                    Toasts.makeText(a, "Could not delete " + obbFile.getName(), Toast.LENGTH_LONG).show();
-                }
-            }).value("Reclaim " + ObbInstaller.gib(obbFile.length()) + " GiB from Android/obb").chevron(a);
-            Icons.tile((TextView) clean.view.getChildAt(0), "trash");
-            card.addView(clean.view);
-        }
-
-        PUi.Setting hint = new PUi.Setting(a, "", "Build OBB on PC", null)
-                .value("./scripts/build-plza.sh obb <game.nup | base.nsp update.nsp> --push");
-        hint.view.setClickable(false);
-        hint.view.setFocusable(false);
-        Icons.tile((TextView) hint.view.getChildAt(0), "terminal");
-        card.addView(hint.view);
-
-        return card;
     }
 
     private static View actionTile(Activity a, String iconName, String title, String subtitle, View.OnClickListener onClick) {
@@ -418,27 +318,13 @@ public final class StandaloneHub {
 
     private static void rescan(Activity a, String tid) {
         lastError = null;
-        externalScanned = false;
         File obb = ObbInstaller.findObb(a);
         if (obb != null) {
             Toasts.makeText(a, "Found " + obb.getName(), Toast.LENGTH_SHORT).show();
-        } else if (Environment.isExternalStorageManager() && scanExternal(a, tid)) {
-            Toasts.makeText(a, "Found Pokémon Legends: Z-A game files.", Toast.LENGTH_SHORT).show();
         } else {
             Toasts.makeText(a, "No OBB found in Android/obb/" + a.getPackageName(), Toast.LENGTH_LONG).show();
         }
         rebuild(a);
-    }
-
-    private static boolean scanExternal(Activity a, String tid) {
-        for (String p : EXTERNAL_ROOTS) {
-            if (StandaloneBridge.tryRegisterExternal(a, tid, GAME_TITLE, new File(p))) return true;
-        }
-        List<String> extra = PeanutsPrefs.gameDirs(a);
-        for (String p : extra) {
-            if (StandaloneBridge.tryRegisterExternal(a, tid, GAME_TITLE, new File(p))) return true;
-        }
-        return false;
     }
 
     private static void startFileInstall(Activity a, File obbFile) {
