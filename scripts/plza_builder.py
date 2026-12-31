@@ -434,6 +434,8 @@ def pack_game_inputs(args):
     ]
     if args.jobs:
         extra_pack_args += ['-j', str(args.jobs)]
+    sjobs = args.shader_jobs if args.shader_jobs else max(1, min(4, os.cpu_count() or 2))
+    extra_pack_args += ['-J', str(sjobs)]
     if len(in_paths) == 1 and in_paths[0].is_file() and in_paths[0].suffix.lower() == '.nup':
         nup_out = in_paths[0]
         cmd = [py, REPO / 'scripts' / 'peanuts_build.py', nup_out]
@@ -660,6 +662,7 @@ def main(argv=None):
     p_obb.add_argument('--update', help='Specific update version number (e.g. 393216 for 2.0.2)')
     p_obb.add_argument('--work-dir', default=str(WORK_DIR))
     p_obb.add_argument('--jobs', type=int)
+    p_obb.add_argument('--shader-jobs', type=int, help='Shaders translated in parallel (default: auto-capped to CPU count, max 4)')
     p_obb.add_argument('--any-version', action='store_true')
     p_obb.add_argument('--force-nup', action='store_true')
     p_obb.add_argument('--from-built-nup', help='Package an existing .nup directly')
@@ -691,6 +694,7 @@ def main(argv=None):
     p_all.add_argument('--update')
     p_all.add_argument('--work-dir', default=str(WORK_DIR))
     p_all.add_argument('--jobs', type=int)
+    p_all.add_argument('--shader-jobs', type=int)
     p_all.add_argument('--any-version', action='store_true')
     p_all.add_argument('--force-nup', action='store_true')
     p_all.add_argument('--from-built-nup')
