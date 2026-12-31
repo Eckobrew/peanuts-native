@@ -109,7 +109,6 @@ public final class GameActivity extends Activity implements SurfaceHolder.Callba
         super.onCreate(savedInstanceState);
         active = this;
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-        hideSystemBars();
 
         try {
             NativeHost.load();
@@ -172,9 +171,10 @@ public final class GameActivity extends Activity implements SurfaceHolder.Callba
         root.addView(menuView, new FrameLayout.LayoutParams(-1, -1));
 
         setContentView(root);
+        hideSystemBars();
+        startHost();
         setupInputs();
         setupAudio();
-        startHost();
     }
 
     private View buildLoadingView() {
@@ -693,12 +693,22 @@ public final class GameActivity extends Activity implements SurfaceHolder.Callba
         } catch (IOException ignored) {}
     }
 
+    @Override
+    public void onWindowFocusChanged(boolean hasFocus) {
+        super.onWindowFocusChanged(hasFocus);
+        if (hasFocus) hideSystemBars();
+    }
+
     private void hideSystemBars() {
-        WindowInsetsController c = getWindow().getInsetsController();
-        if (c != null) {
-            c.hide(WindowInsets.Type.statusBars() | WindowInsets.Type.navigationBars());
-            c.setSystemBarsBehavior(WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
-        }
+        try {
+            View decor = getWindow() != null ? getWindow().getDecorView() : null;
+            WindowInsetsController c = decor != null ? decor.getWindowInsetsController() : null;
+            if (c == null && getWindow() != null) c = getWindow().getInsetsController();
+            if (c != null) {
+                c.hide(WindowInsets.Type.statusBars() | WindowInsets.Type.navigationBars());
+                c.setSystemBarsBehavior(WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+            }
+        } catch (RuntimeException ignored) {}
     }
 
     private void publishPresentationDeadline() {

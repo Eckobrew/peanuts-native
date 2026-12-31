@@ -106,6 +106,7 @@ public final class ShaderPrepOverlay extends FrameLayout {
         ap.topMargin = LumioseUi.dp(c, 18);
         ap.rightMargin = LumioseUi.dp(c, 22);
         addView(actions, ap);
+        LumioseUi.applySystemInsets(this, 0, 0, 0, 0);
     }
 
     public void setProgress(int done, int total) {

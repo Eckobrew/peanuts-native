@@ -229,6 +229,7 @@ public final class SettingsActivity extends Activity {
 
         scroll.addView(root);
         setContentView(scroll);
+        LumioseUi.applySystemInsets(root, 16, 20, 16, 36);
     }
 
     private String fpsLabel(int fps) {

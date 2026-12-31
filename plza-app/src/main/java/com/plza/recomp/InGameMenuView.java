@@ -64,6 +64,7 @@ public final class InGameMenuView extends FrameLayout {
         int m = LumioseUi.dp(c, 12);
         dlp.setMargins(m, m, m, m);
         addView(drawer, dlp);
+        LumioseUi.applySystemInsets(this, 0, 0, 0, 0);
     }
 
     public boolean isOpen() { return getVisibility() == VISIBLE; }

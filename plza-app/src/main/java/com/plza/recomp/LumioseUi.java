@@ -211,4 +211,18 @@ public final class LumioseUi {
         lp.topMargin = dp(parent.getContext(), topDp);
         parent.addView(child, lp);
     }
+
+    public static void applySystemInsets(View target, int baseLeftDp, int baseTopDp, int baseRightDp, int baseBottomDp) {
+        int l0 = dp(target.getContext(), baseLeftDp);
+        int t0 = dp(target.getContext(), baseTopDp);
+        int r0 = dp(target.getContext(), baseRightDp);
+        int b0 = dp(target.getContext(), baseBottomDp);
+        target.setOnApplyWindowInsetsListener((v, insets) -> {
+            android.graphics.Insets sys = insets.getInsets(
+                    android.view.WindowInsets.Type.systemBars() | android.view.WindowInsets.Type.displayCutout());
+            v.setPadding(l0 + sys.left, t0 + sys.top, r0 + sys.right, b0 + sys.bottom);
+            return insets;
+        });
+        target.requestApplyInsets();
+    }
 }

@@ -204,6 +204,7 @@ public final class LaunchActivity extends Activity {
         root.addView(card, clp);
         scroll.addView(root, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         setContentView(scroll);
+        LumioseUi.applySystemInsets(root, 24, 24, 24, 24);
     }
 
     private void pickObb() {
